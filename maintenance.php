@@ -2,8 +2,8 @@
 /**
  * WolfTV Panel — system (admin): the panel's own self-update, and agent
  * maintenance: version + self-update, restart, config reload, Discord alert
- * test, Twitch link, stream quality (resolution, fps, bitrate, encoder, GPU),
- * liveness and crash info.
+ * test, Twitch link, stream target (service + key), stream quality
+ * (resolution, fps, bitrate, encoder, GPU), liveness and crash info.
  */
 require __DIR__ . '/inc/bootstrap.php';
 require_login();
@@ -106,6 +106,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $body['bitrate_kbps'], $body['encoder'], actor()));
             }
             redirect('maintenance.php#stream');
+        case 'stream_target':   // agent 1.8+; the key is never echoed back or logged
+            if (!empty($_POST['clear'])) {
+                $body = ['clear' => true];
+            } else {
+                $body = [
+                    'service' => (string) ($_POST['service'] ?? ''),
+                    'server'  => trim((string) ($_POST['server'] ?? '')),
+                    'key'     => trim((string) ($_POST['key'] ?? '')),
+                ];
+            }
+            $res = agent('POST', '/stream/target', $body, 30);
+            if ((int) ($res['_code'] ?? 0) === 404) {
+                flash('error', 'This needs agent v1.8.0 or newer — install the agent update below.');
+            } elseif ($err = agent_error($res)) {
+                flash('error', "Stream target refused: $err");
+            } else {
+                $notes = array_map('strval', (array) ($res['notes'] ?? []));
+                flash('ok', 'Stream target ' . (!empty($body['clear']) ? 'removed' : 'saved: ' . ($res['target'] ?? ''))
+                    . ($notes ? ' — ' . implode('; ', $notes) : '') . '.');
+                activity(!empty($body['clear']) ? 'stream target removed by ' . actor()
+                    : sprintf('stream target set to %s (%s) by %s', $body['service'], (string) ($res['target'] ?? ''), actor()));
+            }
+            redirect('maintenance.php#target');
         case 'stream_hw':
             $res = agent_long('GET', '/stream/hw?refresh=1');
             if ($err = agent_error($res)) {
@@ -183,6 +206,77 @@ rsort($baks);
     <?php endif; ?>
   </div>
   <p class="dim" style="font-size:12px;margin:10px 0 0">From a shell: <code>sudo -u www-data php <?= h(WOLFTV_ROOT) ?>/update.php --install</code></p>
+</div>
+
+<?php
+$tg = $down ? [] : agent('GET', '/stream/target', null, 8);
+$tgOld = !$down && (int) ($tg['_code'] ?? 0) === 404;
+$tgErr = $down || $tgOld ? null : agent_error($tg);
+$tgSvc = (array) ($tg['services'] ?? []);
+$tgCur = (string) ($tg['service'] ?? 'twitch');
+?>
+<div class="card" id="target">
+  <h2>Stream target</h2>
+  <?php if ($down): ?>
+    <p class="dim">The agent is offline.</p>
+  <?php elseif ($tgOld): ?>
+    <p class="dim">This needs agent v1.8.0 or newer — install the agent update below.</p>
+  <?php elseif ($tgErr): ?>
+    <p class="err"><?= h($tgErr) ?></p>
+  <?php else: ?>
+  <table class="kv"><tbody>
+    <tr><th>Streams to</th><td class="mono"><?php
+      $src = (string) ($tg['source'] ?? 'none');
+      if ($src === 'none') {
+          echo '<span class="warn">nowhere yet — set a service and stream key below</span>';
+      } else {
+          echo h((string) ($tg['target'] ?? '')) . ' <span class="dim">(' . ($src === 'panel' ? 'set here' : 'stream_url in the agent\'s config.json') . ')</span>';
+      }
+    ?></td></tr>
+    <?php if (($tg['mode'] ?? '') === 'obs'): ?>
+    <tr><th>OBS</th><td class="dim" style="font-size:13px">OBS streams: the target is written into OBS (Settings → Stream) and used from its next stream start.</td></tr>
+    <?php endif; ?>
+  </tbody></table>
+  <style>
+    #target .tgform{display:grid;gap:12px 18px;margin-top:16px}
+    @media(min-width:760px){#target .tgform{grid-template-columns:1fr 2fr 2fr}}
+    #target .tgform label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--dim)}
+    #target .tgform select,#target .tgform input{width:100%}
+  </style>
+  <form method="post" class="tgform" autocomplete="off">
+    <?= csrf_field() ?><input type="hidden" name="do" value="stream_target">
+    <label>Service<select name="service" id="tg-svc"><?php foreach ($tgSvc as $sv): $id = (string) ($sv['id'] ?? ''); ?>
+      <option value="<?= h($id) ?>" data-server="<?= h((string) ($sv['server'] ?? '')) ?>" data-hint="<?= h((string) ($sv['hint'] ?? '')) ?>"<?= $tgCur === $id ? ' selected' : '' ?>><?= h((string) ($sv['label'] ?? $id)) ?></option><?php endforeach; ?></select></label>
+    <label><span>Server <small id="tg-srvhint"></small></span><input name="server" id="tg-srv" class="mono" placeholder="rtmp://…" value="<?= h($src === 'panel' ? (string) ($tg['server'] ?? '') : '') ?>"></label>
+    <label><span>Stream key <small><?= !empty($tg['key_set']) ? '(stored — leave empty to keep it)' : '' ?></small></span>
+      <input name="key" type="password" class="mono" autocomplete="new-password" placeholder="<?= !empty($tg['key_set']) ? '••••••••' : 'paste the stream key' ?>"></label>
+    <div class="dim" id="tg-hint" style="grid-column:1/-1;font-size:12px"></div>
+    <div class="btnrow" style="grid-column:1/-1"><button type="submit">Save target</button>
+      <span class="dim" style="font-size:12px">the key stays on the agent (stream-target.json) and is never shown again; a running stream switches over in a few seconds</span></div>
+  </form>
+  <?php if ($src === 'panel'): ?>
+  <form method="post" style="margin-top:10px" onsubmit="return confirm('Remove the target set here and go back to stream_url from the agent\'s config.json?')">
+    <?= csrf_field() ?><input type="hidden" name="do" value="stream_target"><input type="hidden" name="clear" value="1">
+    <button type="submit" class="sec">Remove (use config.json)</button>
+  </form>
+  <?php endif; ?>
+  <script>
+  (function () {
+    var s = document.getElementById('tg-svc'), srv = document.getElementById('tg-srv'),
+        sh = document.getElementById('tg-srvhint'), hint = document.getElementById('tg-hint');
+    if (!s) return;
+    function upd() {
+      var o = s.options[s.selectedIndex], def = o.getAttribute('data-server');
+      srv.placeholder = def || 'rtmp://… or rtmps://…';
+      sh.textContent = def ? '(empty = ' + def + ')' : '(required)';
+      hint.textContent = o.getAttribute('data-hint') || '';
+    }
+    var init = s.value, initSrv = srv.value;
+    s.addEventListener('change', function () { srv.value = s.value === init ? initSrv : ''; upd(); });
+    upd();
+  })();
+  </script>
+  <?php endif; ?>
 </div>
 
 <?php

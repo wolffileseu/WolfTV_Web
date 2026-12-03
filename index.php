@@ -79,7 +79,8 @@ if ($agentDown) {
     if (is_array($aud) && isset($aud['device_ok']) && !$aud['device_ok']) {
         $sound = '<span class="err">wrong device</span>';
     } elseif (is_array($aud) && !empty($aud['monitor'])) {
-        $sound = !empty($aud['ok']) ? '<span class="ok">signal</span>'
+        $db = isset($aud['db']) && $aud['db'] > -120 ? ' <span class="dim mono">' . h(number_format((float) $aud['db'], 1)) . ' dB</span>' : '';
+        $sound = !empty($aud['ok']) ? '<span class="ok">signal</span>' . $db
                : '<span class="err">silent ' . (int)($aud['silent_sec'] ?? 0) . 's</span>';
     } else {
         $sound = '<span class="dim">off</span>';

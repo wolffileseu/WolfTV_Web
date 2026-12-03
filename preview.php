@@ -2,6 +2,22 @@
 require __DIR__ . '/inc/bootstrap.php';
 require_login();
 
+/* Sound level for the meter (agent /status -> audio). */
+if (($_GET['ajax'] ?? '') === 'audio') {
+    $st = agent('GET', '/status', null, 6);
+    if ($err = agent_error($st)) {
+        json_out(['error' => $err]);
+    }
+    $a = is_array($st['audio'] ?? null) ? $st['audio'] : [];
+    json_out([
+        'monitor'    => !empty($a['monitor']),
+        'ok'         => !empty($a['ok']),
+        'db'         => isset($a['db']) ? (float) $a['db'] : null,
+        'level'      => (float) ($a['level'] ?? 0),
+        'silent_sec' => (int) ($a['silent_sec'] ?? 0),
+    ]);
+}
+
 /* Proxy the agent's JPEG so the browser doesn't need the agent token. */
 if (($_GET['ajax'] ?? '') === 'image') {
     $url = rtrim((string) cfg('agent.url'), '/') . '/preview?width=960';
@@ -40,8 +56,9 @@ page_head('Preview');
 ?>
 <div class="card">
   <h2>Scene preview</h2>
-  <p class="dim">A still of what OBS has on screen right now, straight from the
-     encoder — no stream delay. Works while the broadcast is stopped too.</p>
+  <p class="dim">A still of what is on air right now — from OBS, or without OBS
+     the agent's own picture with overlay. No stream delay; works while the
+     broadcast is stopped too.</p>
   <div class="btnrow" style="margin-bottom:12px">
     <label class="dim mono" style="font-size:11px">
       <input type="checkbox" id="auto" checked> refresh every
@@ -52,6 +69,13 @@ page_head('Preview');
   </div>
   <img id="shot" alt="scene preview"
        style="width:100%;max-width:960px;border:1px solid var(--line);border-radius:8px;display:block;background:#000">
+  <div style="max-width:960px;margin-top:12px;display:flex;align-items:center;gap:12px">
+    <span class="dim mono" style="font-size:11px;min-width:44px">SOUND</span>
+    <div style="flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden">
+      <div id="meter" style="height:100%;width:0;background:#3fb950;transition:width .3s"></div>
+    </div>
+    <span class="mono" id="mstate" style="font-size:12px;min-width:150px;text-align:right">–</span>
+  </div>
 </div>
 
 <?php if ($channel !== ''): ?>
@@ -92,6 +116,26 @@ function schedule(){
   const s = Math.max(1, parseInt(document.getElementById('every').value, 10) || 3);
   timer = setTimeout(() => { load(); schedule(); }, s * 1000);
 }
+
+// sound meter: -60 dB .. 0 dB across the bar
+const meter = document.getElementById('meter'), mstate = document.getElementById('mstate');
+function audio(){
+  if (document.hidden) return;
+  fetch('preview.php?ajax=audio', {cache: 'no-store'}).then(r => r.json()).then(a => {
+    if (a.error || !a.monitor || a.db === null) {
+      meter.style.width = '0'; mstate.className = 'mono dim';
+      mstate.textContent = a.error ? 'agent offline' : 'no meter';
+      return;
+    }
+    const pct = Math.max(0, Math.min(100, (a.db + 60) / 60 * 100));
+    meter.style.width = pct + '%';
+    meter.style.background = a.db > -3 ? '#f85149' : (a.db > -12 ? '#d29922' : '#3fb950');
+    if (a.ok) { mstate.className = 'mono'; mstate.textContent = a.db.toFixed(1) + ' dB'; }
+    else { mstate.className = 'mono err'; mstate.textContent = 'silent ' + a.silent_sec + ' s'; }
+  }).catch(() => { mstate.textContent = '–'; });
+}
+setInterval(audio, 1000);
+audio();
 
 document.getElementById('now').addEventListener('click', load);
 document.getElementById('auto').addEventListener('change', schedule);
