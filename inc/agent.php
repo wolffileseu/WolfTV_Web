@@ -133,6 +133,7 @@ function do_switch(string $addr, ?int $serverId, string $mode, ?int $eventId = n
     // /start and /switch may take up to 3 minutes (agent README)
     $res = agent_long('POST', $ep, [
         'servers'     => [$addr],
+        'password'    => server_password($addr),   // '' = no password (clears the previous one)
         'overlay_url' => overlay_url($serverId),
     ]);
 

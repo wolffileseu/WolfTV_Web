@@ -42,13 +42,54 @@ function fetch_servers(): array
     return $out;
 }
 
-/** Servers eligible for rotation (online, no password, enough players). */
+/* ---- passwords of password-protected servers (game or TV servers) ----
+ * One list for every camera: settings['server.passwords'] = {"ip:port": "pw"}.
+ * A stored password is sent to the agent with every switch to that address
+ * (manual, event, rotation, vote) and is never shown again. */
+
+function server_passwords(): array
+{
+    $j = json_decode((string) setting_get('server.passwords', '{}'), true);
+    return is_array($j) ? array_filter($j, 'is_string') : [];
+}
+
+function server_password(string $addr): string
+{
+    return server_passwords()[$addr] ?? '';
+}
+
+/** Error text, or null if the agent will accept it (same rule as the agent). */
+function server_password_error(string $pw): ?string
+{
+    if (strlen($pw) > 64) {
+        return 'at most 64 characters';
+    }
+    if (!preg_match('/^[\x20-\x7e]*$/', $pw) || strpbrk($pw, "\";\\") !== false) {
+        return 'letters, digits and signs without " ; or \\';
+    }
+    return null;
+}
+
+/** Store ($pw non-empty) or forget ($pw '') the password of $addr. */
+function server_password_set(string $addr, string $pw): void
+{
+    $all = server_passwords();
+    if ($pw === '') {
+        unset($all[$addr]);
+    } else {
+        $all[$addr] = $pw;
+    }
+    ksort($all);
+    setting_set('server.passwords', json_encode((object) $all));
+}
+
+/** Servers eligible for rotation (online, no password -- unless stored --, enough players). */
 function pool_servers(): array
 {
     $min  = (int) cfg('automation.min_players', 1);
     $live = array_values(array_filter(fetch_servers(), function ($s) use ($min) {
         return !empty($s['is_online'])
-            && empty($s['needs_password'])
+            && (empty($s['needs_password']) || server_password($s['addr']) !== '')
             && (int)($s['current_players'] ?? 0) >= $min;
     }));
 

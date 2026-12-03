@@ -127,7 +127,10 @@ if (role_at_least('operator')) {
     echo '<form method="post" action="action.php" class="btnrow">' . csrf_field();
     echo '<input type="hidden" name="do" value="switch_manual">';
     echo '<input name="addr" placeholder="ip:port" required pattern="[A-Za-z0-9.\-]+:[0-9]{1,5}" style="flex:1">';
-    echo '<button>Watch (' . h(fmt_duration((int) cfg('automation.manual_hold_minutes', 120) * 60)) . ')</button></form></div>';
+    echo '<input name="server_password" type="password" autocomplete="new-password" maxlength="64" placeholder="password (if any)" style="flex:1;min-width:120px">';
+    echo '<button>Watch (' . h(fmt_duration((int) cfg('automation.manual_hold_minutes', 120) * 60)) . ')</button></form>';
+    echo '<p class="dim" style="margin:10px 0 0">A password is stored for that server (also for events, rotation and vote) — '
+       . '<a href="rotation.php#passwords">Rotation → Server passwords</a>.</p></div>';
 
     echo '<div class="card"><h2>Client console</h2>';
     echo '<form method="post" action="action.php" class="btnrow">' . csrf_field();

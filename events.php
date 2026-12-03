@@ -11,8 +11,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $s = strtotime((string)($_POST['starts_at'] ?? ''));
         $e = strtotime((string)($_POST['ends_at'] ?? ''));
         $sid   = (int)($_POST['server_id'] ?? 0) ?: null;
+        $pw    = (string)($_POST['server_password'] ?? '');
         if (!valid_addr($addr)) {
             flash('error', 'Not a valid server address (ip:port).');
+        } elseif ($pw !== '' && ($pwErr = server_password_error($pw))) {
+            flash('error', "Server password: $pwErr.");
         } elseif ($title === '') {
             flash('error', 'The event needs a title.');
         } elseif (!$s || !$e || $e <= $s) {
@@ -31,6 +34,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'starts_at' => date('Y-m-d H:i:s', $s),
                 'ends_at'   => date('Y-m-d H:i:s', $e),
             ]);
+            if ($pw !== '') {
+                server_password_set($addr, $pw);
+                activity("server password stored for $addr by " . actor());
+            }
             activity('event added by ' . actor() . ': ' . $title);
             flash('ok', 'Event “' . $title . '” scheduled.');
         }
@@ -56,6 +63,7 @@ $now = time();
     <input type="hidden" name="do" value="add">
     <input name="title" placeholder="Event title" required maxlength="160" style="flex:2;min-width:180px">
     <input name="addr" placeholder="ip:port" required pattern="[A-Za-z0-9.\-]+:[0-9]{1,5}" style="flex:1;min-width:120px">
+    <input name="server_password" type="password" autocomplete="new-password" maxlength="64" placeholder="password (if any)" style="flex:1;min-width:120px">
     <input type="datetime-local" name="starts_at" required>
     <input type="datetime-local" name="ends_at" required>
     <button>Add event</button>

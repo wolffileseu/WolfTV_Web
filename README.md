@@ -36,7 +36,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Replay** | operator | switch scenes (live / replay / standby), air a highlight from a recorded demo |
 | **Director** | operator | auto-replay on/off, candidates, live tuning (fields come from the agent) |
 | **Angles** | operator | camera angles of one broadcast: every angle small (multiview), *On air* (hard cut), picture in picture, point an angle at a player; settings (how many cameras — admin, director cuts, picture in picture corner/size) — see [Camera angles](#camera-angles) |
-| **Rotation** | operator | optional whitelist the automatic rotation picks from; **viewer vote** (on/off, how long, how many choices, *Vote now*, the open vote and the last results): before a rotation the viewers choose the next server with `!vote 2` in the Twitch chat or on the watch page; chat into the game on/off per server |
+| **Rotation** | operator | optional whitelist the automatic rotation picks from; **viewer vote** (on/off, how long, how many choices, *Vote now*, the open vote and the last results): before a rotation the viewers choose the next server with `!vote 2` in the Twitch chat or on the watch page; chat into the game on/off per server; **server passwords** for password-protected game and TV servers |
 | **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
 | **Events** | operator | schedule servers the broadcast joins around a time window |
 | **Stats** | viewer | 24 h / 7 / 30 / 90 days: air time, uptime, Twitch live time, average / peak viewers, hours watched, viewers per hour/day; servers and maps by air time (with their average viewers), players on camera, top fraggers, highlight makers, best moments, viewer votes; **Twitch clips** made automatically of big moments (settings for operators, links to watch / edit) |
@@ -180,6 +180,26 @@ the log unless `WOLFTV_ADMIN_PASSWORD` is set) and writes `config.php` from the
 environment (`DB_*`, `AGENT_URL`, `AGENT_TOKEN(_FILE)`, `TZ`, `TWITCH_CHANNEL`).
 The served copy has no `install/` folder; later panel updates come from
 *System → Install panel* as usual.
+
+## Password-protected servers
+
+Game servers with a password and ETTV/ETLTV TV servers with a viewer
+password work like any other server once their password is stored:
+
+- **Rotation → Server passwords**: address + password → *Store* (or type it
+  in the password field of *Control → Manual switch* or of a new event — it
+  is stored for that address too). A stored password is never shown again;
+  *Remove* forgets it.
+- Every switch to that address sends it to the agent: manual switch, events,
+  rotation and viewer vote alike. The automatic rotation also uses a locked
+  server from the tracker once its password is stored (others it skips).
+- The agent joins with it over the client's pipe, never on the ET command
+  line (agent v1.12+). A wrong password leaves the camera *disconnected*
+  (the server's "Invalid password" reaches only the game console); the
+  watchdog keeps retrying — check the stored password.
+- Allowed: printable ASCII up to 64 characters without `"`, `;` or `\`.
+- The passwords are in the `settings` table, so the panel backup holds them
+  (like the agent token).
 
 ## Backup and restore
 

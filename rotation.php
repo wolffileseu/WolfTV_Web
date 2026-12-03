@@ -52,6 +52,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('ok', 'Vote settings saved.');
         redirect('rotation.php#vote');
     }
+    if (($_POST['do'] ?? '') === 'pw_set') {
+        $addr = trim((string) ($_POST['addr'] ?? ''));
+        $pw   = (string) ($_POST['server_password'] ?? '');
+        if (!valid_addr($addr)) {
+            flash('error', 'Not a valid server address (ip:port).');
+        } elseif ($pw === '') {
+            flash('error', 'Enter the password (Remove forgets one).');
+        } elseif ($e = server_password_error($pw)) {
+            flash('error', "Password: $e.");
+        } else {
+            server_password_set($addr, $pw);
+            activity("server password stored for $addr by " . actor());
+            flash('ok', "Password stored for $addr. It is sent with the next switch to that server.");
+        }
+        redirect('rotation.php#passwords');
+    }
+    if (($_POST['do'] ?? '') === 'pw_del') {
+        $addr = trim((string) ($_POST['addr'] ?? ''));
+        if (server_password($addr) !== '') {
+            server_password_set($addr, '');
+            activity("server password removed for $addr by " . actor());
+            flash('ok', "Password for $addr removed.");
+        }
+        redirect('rotation.php#passwords');
+    }
     if (($_POST['do'] ?? '') === 'vote_now') {
         // move the rotation timer so that the next rotation is due in N minutes:
         // the next tick starts the vote, the one after the end switches
@@ -222,6 +247,33 @@ try {
       <tr><td class="mono dim"><?= h((string) $p['started_at']) ?></td><td><?= h((string) $p['winner_label']) ?></td><td class="mono"><?= (int) $p['total'] ?> votes</td><td class="dim"><?= h((string) $p['result']) ?></td></tr>
     <?php endforeach; ?></tbody></table>
   <?php endif; ?>
+</div>
+
+<div class="card" id="passwords">
+  <h2>Server passwords</h2>
+  <p class="dim">For password-protected game servers and TV servers (ETTV). The camera joins with the stored password —
+     manual switch, events, rotation and viewer vote alike; the rotation also uses a locked server from the tracker
+     once its password is stored here. A password is never shown again; to change it, store it anew. The agent
+     never puts it on the ET command line.</p>
+  <?php $pws = server_passwords(); if ($pws): ?>
+    <table class="kv"><tbody>
+      <?php foreach (array_keys($pws) as $a): ?>
+        <tr><th class="mono"><?= h($a) ?></th>
+          <td><span class="badge on">stored</span>
+            <form method="post" style="display:inline"><?= csrf_field() ?><input type="hidden" name="do" value="pw_del">
+              <input type="hidden" name="addr" value="<?= h($a) ?>"><button class="sec">Remove</button></form></td></tr>
+      <?php endforeach; ?>
+    </tbody></table>
+  <?php else: ?>
+    <p class="dim">No passwords stored.</p>
+  <?php endif; ?>
+  <form method="post" class="btnrow" style="margin-top:12px">
+    <?= csrf_field() ?>
+    <input type="hidden" name="do" value="pw_set">
+    <input name="addr" placeholder="ip:port" required pattern="[A-Za-z0-9.\-]+:[0-9]{1,5}" style="flex:1;min-width:140px">
+    <input name="server_password" type="password" autocomplete="new-password" required maxlength="64" placeholder="password" style="flex:1;min-width:140px">
+    <button>Store</button>
+  </form>
 </div>
 
 <div class="card">

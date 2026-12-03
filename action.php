@@ -55,6 +55,15 @@ switch ($do) {
             flash('error', 'Not a valid server address (ip:port): ' . $addr);
             break;
         }
+        $pw = (string) ($_POST['server_password'] ?? '');
+        if ($pw !== '') {
+            if ($e = server_password_error($pw)) {
+                flash('error', "Server password: $e.");
+                break;
+            }
+            server_password_set($addr, $pw);
+            activity("server password stored for $addr by " . actor());
+        }
         $sid  = (int)($_POST['server_id'] ?? 0) ?: null;
         $hold = time() + (int) cfg('automation.manual_hold_minutes', 120) * 60;
         $res  = do_switch($addr, $sid, 'manual', null, $hold);
