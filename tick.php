@@ -24,6 +24,9 @@ try {
     update_check(true);
 } catch (Throwable $e) {
 }
+if ((int) date('i') === 17) {
+    chat_prune();   // web chat log older than 30 days, stale rate-limit stamps
+}
 
 $now = time();
 $st  = state_get();

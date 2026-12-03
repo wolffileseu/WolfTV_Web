@@ -99,6 +99,20 @@ function db_migrations(): array
                KEY `idx_ip_time` (`ip`, `attempted_at`)
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ],
+        // v3: chat bridge -- what public web visitors sent (moderation, 30 days)
+        3 => [
+            "CREATE TABLE IF NOT EXISTS `chat_web` (
+               `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+               `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               `name`       VARCHAR(32)  NOT NULL,
+               `text`       VARCHAR(255) NOT NULL,
+               `ip_id`      CHAR(16)     NOT NULL,
+               `result`     VARCHAR(64)  NOT NULL DEFAULT 'ok',
+               PRIMARY KEY (`id`),
+               KEY `idx_created` (`created_at`),
+               KEY `idx_ip` (`ip_id`)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
     ];
 }
 

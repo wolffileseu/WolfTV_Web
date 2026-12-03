@@ -110,6 +110,7 @@ require __DIR__ . '/agent.php';
 require __DIR__ . '/servers.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/update.php';
+require __DIR__ . '/chat.php';
 
 // ---- time zone + schema migrations --------------------------------------
 if (!empty($GLOBALS['__CFG']['db'])) {

@@ -20,9 +20,10 @@ function nav_items(): array
     // label => [file, min-role]
     return [
         'Control'   => ['index.php',    'viewer'],
-        'Live Feed' => ['feed.php',     'viewer'],
+        'Feed'      => ['feed.php',     'viewer'],
         'Preview'   => ['preview.php',  'viewer'],
         'Players'   => ['players.php',  'viewer'],
+        'Chat'      => ['chat.php',     'operator'],
         'Replay'    => ['replay.php',   'operator'],
         'Director'  => ['director.php', 'operator'],
         'Rotation'  => ['rotation.php', 'operator'],
@@ -140,5 +141,9 @@ function render_login(?string $error): void
     echo '<label>Username<input name="username" autofocus autocomplete="username" required></label>';
     echo '<label>Password<input type="password" name="password" autocomplete="current-password" required></label>';
     echo '<button type="submit">Sign in</button>';
-    echo '</form></div></body></html>';
+    echo '</form>';
+    if (chat_web_settings()['page']) {
+        echo '<a class="watchlink" href="watch.php">▶ Watch the stream</a>';
+    }
+    echo '</div></body></html>';
 }

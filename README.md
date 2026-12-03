@@ -19,9 +19,11 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | Page | Role | What |
 |---|---|---|
 | **Control** | viewer | on-air state, ET / OBS / pipeline / watchdog / audio, CPU/GPU monitor, agent + client version, update and crash notices, manual switch, client console, server pool, recent activity |
-| **Live Feed** | viewer | kills, objectives, dynamite, multikill highlights and demo segments as the client reports them |
+| **Feed** | viewer | kills, objectives, dynamite, multikill highlights and demo segments as the client reports them |
 | **Preview** | viewer | still of the current OBS scene (no stream delay) + the embedded Twitch player |
 | **Players** | viewer | live roster; operators can point the camera at a player |
+| **Chat** | operator | merged chat of the game, the watch page and Twitch; say into the game; bridge + Twitch `!say` settings (admin); web message log with bans |
+| **Watch** (`watch.php`) | public | the Twitch stream next to the merged chat; visitors pick a name and write into the game |
 | **Replay** | operator | switch scenes (live / replay / standby), air a highlight from a recorded demo |
 | **Director** | operator | auto-replay on/off, candidates, live tuning (fields come from the agent) |
 | **Rotation** | operator | optional whitelist the automatic rotation picks from |
@@ -35,12 +37,28 @@ follow players, schedule events, cut replays and keep the agent up to date.
 event → manual hold → rotation every N hours (skipping the last N servers).
 Only one tick runs at a time (a switch can take minutes).
 
+**Chat bridge** — needs agent 1.3+ and WolfTV client 1.4+. The client
+forwards the game chat to the agent, which keeps the merged chat (game,
+panel, Twitch) and says messages into the game as the camera:
+`[Web] name: text` from the public **watch page**, `[Twitch] name: text`
+from `!say` in the Twitch chat; optionally the game chat is posted into
+Twitch. On the **Chat** page admins switch it on and set who may use `!say`
+on Twitch (nobody / moderators / VIPs / subscribers / everyone), cooldowns,
+the pace into the game and blocked words (those live in the agent's
+`chat.json`); the panel adds the public page, a per-visitor cooldown, name
+rules (2–20 characters, reserved names), a signed form token and honeypot,
+and bans by name or sender. Senders are logged for 30 days as an anonymous
+id (a keyed hash of the IP), never the IP itself. The agent sanitises every
+message (`;` and `"` can never reach the client's console) and paces them so
+the game server's flood protection is not triggered. Team chat is never
+shown on the public page.
+
 ## Requirements
 
 - PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring`; `zip` for one-click panel updates (`gd` is not needed)
 - MySQL or MariaDB
 - A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
-  (v1.2+ for the Agent page) reachable from the panel host
+  (v1.2+ for the System page, v1.3+ for the chat bridge) reachable from the panel host
 
 ## Install
 
