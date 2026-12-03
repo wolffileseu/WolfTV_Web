@@ -106,6 +106,7 @@ function requirements(string $cfgFile): array
     foreach (['pdo_mysql' => 'database', 'curl' => 'agent + tracker calls', 'mbstring' => 'text handling', 'json' => 'agent API', 'session' => 'sign-in'] as $ext => $why) {
         $r[] = ["PHP extension $ext", extension_loaded($ext), $why, true];
     }
+    $r[] = ['PHP extension zip', class_exists('ZipArchive'), 'one-click panel updates (System page)', false];
     $writable = is_file($cfgFile) ? is_writable($cfgFile) : is_writable(WOLFTV_ROOT);
     $r[] = ['config.php writable', $writable,
             $writable ? WOLFTV_ROOT : 'not writable — you can copy the generated file by hand at the end', false];
@@ -471,7 +472,7 @@ header('X-Frame-Options: DENY');
     <h2>2 · Web server check</h2>
     <p class="dim" id="webcheck">checking whether protected files are reachable from the web…</p>
     <details<?= $nginx ? ' open' : '' ?>><summary>nginx rules</summary>
-      <pre class="box">location ~ ^/(config(\.example)?\.php|tick\.php|inc/|data/|install/schema\.sql) { deny all; }
+      <pre class="box">location ~ ^/(config(\.example)?\.php|tick\.php|update\.php|inc/|data/|install/schema\.sql) { deny all; }
 location ~ \.(md|zip)$ { deny all; }</pre>
       <p class="dim" style="font-size:12px">Add inside the panel's <code>server { }</code> block (adjust the path if the panel lives in a sub-folder), then reload nginx. Apache uses the bundled <code>.htaccess</code> files (needs <code>AllowOverride All</code>).</p>
     </details>

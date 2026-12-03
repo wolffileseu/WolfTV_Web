@@ -1,5 +1,5 @@
 # Protect sensitive files (Apache). On nginx, replicate these denies (README).
-<FilesMatch "^(config\.php|config\.example\.php|tick\.php|.*\.sql|.*\.zip|.*\.md)$">
+<FilesMatch "^(config\.php|config\.example\.php|tick\.php|update\.php|.*\.sql|.*\.zip|.*\.md)$">
   Require all denied
 </FilesMatch>
 Options -Indexes

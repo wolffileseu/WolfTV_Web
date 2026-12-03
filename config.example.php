@@ -51,6 +51,14 @@ return [
         'channel' => '',
     ],
 
+    // ---- Panel self-update (System page, update.php) --------------------------
+    // A private repository needs a fine-grained GitHub token with read access
+    // to its contents; a public one needs none. Usually set under Settings.
+    'update' => [
+        'repo'         => 'wolffileseu/WolfTV_Web',
+        'github_token' => '',
+    ],
+
     // ---- Panel ---------------------------------------------------------------
     'panel' => [
         // Time zone for event times and timestamps (PHP name). '' = php.ini.

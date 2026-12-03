@@ -70,10 +70,13 @@ function agent_error(array $res): ?string
     if (isset($res['_error'])) {
         return (string) $res['_error'];
     }
+    $code = (int) ($res['_code'] ?? 200);
+    if ($code === 401 || $code === 403) {
+        return "the agent rejected the panel's token (HTTP $code) — agent.token must equal \"token\" in the agent's config.json";
+    }
     if (isset($res['error']) && $res['error'] !== '') {
         return (string) $res['error'];
     }
-    $code = (int) ($res['_code'] ?? 200);
     if ($code >= 400) {
         return 'HTTP ' . $code;
     }
@@ -83,8 +86,8 @@ function agent_error(array $res): ?string
 /** Strip the internal _code/_error keys before passing an agent reply to JS. */
 function agent_clean(array $res): array
 {
-    if (isset($res['_error']) && !isset($res['error'])) {
-        $res['error'] = $res['_error'];   // keep the reason visible to the page
+    if ($e = agent_error($res)) {
+        $res['error'] = $e;   // keep the reason visible to the page (incl. a token mismatch)
     }
     unset($res['_code'], $res['_error']);
     return $res;
@@ -103,8 +106,8 @@ function overlay_url(?int $serverId): string
 function do_switch(string $addr, ?int $serverId, string $mode, ?int $eventId = null, int $holdUntil = 0): array
 {
     $status = agent('GET', '/status');
-    if (isset($status['_error'])) {
-        activity("switch FAILED -> $addr: agent unreachable: " . $status['_error'], 'error');
+    if ($err = agent_error($status)) {
+        activity("switch FAILED -> $addr: agent: $err", 'error');
         return $status;
     }
     $ep = empty($status['et_running']) ? '/start' : '/switch';

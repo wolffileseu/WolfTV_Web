@@ -121,6 +121,8 @@ function cfg_editable(): array
 {
     return [
         'panel.timezone'                 => ['label' => 'Time zone',        'type' => 'text',   'hint' => 'for event times and logs, e.g. Europe/Luxembourg (blank = server default ' . ini_get('date.timezone') . ')'],
+        'update.github_token'            => ['label' => 'GitHub token',     'type' => 'secret', 'hint' => 'only for panel updates from a private repository: fine-grained token, read access to contents (blank = keep)'],
+        'update.repo'                    => ['label' => 'Update repository', 'type' => 'text',  'hint' => 'owner/name of the panel releases (default wolffileseu/WolfTV_Web)'],
         'agent.url'                      => ['label' => 'Agent URL',        'type' => 'url',    'hint' => 'http://host:8788'],
         'agent.token'                    => ['label' => 'Agent token',      'type' => 'secret', 'hint' => 'leave blank to keep the current token'],
         'servers.endpoint'               => ['label' => 'Server endpoint',  'type' => 'url',    'hint' => 'JSON list of ET servers'],

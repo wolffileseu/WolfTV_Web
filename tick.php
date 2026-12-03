@@ -19,6 +19,12 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);
 }
 
+// panel update check (every 6 h; logs once when a new release appears)
+try {
+    update_check(true);
+} catch (Throwable $e) {
+}
+
 $now = time();
 $st  = state_get();
 
@@ -79,9 +85,9 @@ if ($now >= $due) {
 // 5) idle — just probe the agent so we log outages (once per outage, not every minute)
 $status = agent('GET', '/status');
 $wasDown = setting_get('tick.agent_down', '0') === '1';
-if (isset($status['_error'])) {
+if ($err = agent_error($status)) {
     if (!$wasDown) {
-        activity('tick: agent unreachable: ' . $status['_error'], 'warn');
+        activity('tick: agent unreachable: ' . $err, 'warn');
         setting_set('tick.agent_down', '1');
     }
 } elseif ($wasDown) {

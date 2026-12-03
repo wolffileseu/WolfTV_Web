@@ -28,7 +28,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
 | **Events** | operator | schedule servers the broadcast joins around a time window |
 | **Log** | viewer | the agent's log, streamed and colour-coded |
-| **Agent** | admin | agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
+| **System** | admin | panel version and one-click panel update; agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
 | **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
 **Automation** — `tick.php` runs every minute from cron. Priority: active
@@ -37,7 +37,7 @@ Only one tick runs at a time (a switch can take minutes).
 
 ## Requirements
 
-- PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring` (`gd` is not needed)
+- PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring`; `zip` for one-click panel updates (`gd` is not needed)
 - MySQL or MariaDB
 - A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
   (v1.2+ for the Agent page) reachable from the panel host
@@ -74,10 +74,33 @@ The installer refuses to run while `config.php` exists.
 
 ## Update
 
-Replace the files (or `git pull`), keep `config.php`. Database changes are
-applied automatically on the first request after the update (the
-`schema_version` row in `settings` records the state) — the installer is not
-needed for that.
+The panel updates itself from its GitHub releases:
+
+- **Notification** — the cron checks the latest release every 6 hours; admins
+  then see a notice on every page. **System** shows the version, the release
+  notes and *Check for panel update*.
+- **Install** — *Install panel vX.Y.Z* on the System page, or from a shell
+  (as the web server user, so files keep their owner):
+
+  ```
+  sudo -u www-data php /path/to/wolftv-panel/update.php            # check (exit 2 = update waiting)
+  sudo -u www-data php /path/to/wolftv-panel/update.php --install  # install
+  ```
+
+  It downloads `wolftv-panel-vX.Y.Z.zip` and `SHA256SUMS`, verifies the
+  checksum, checks that the zip is a panel of that version and that every PHP
+  file parses, checks that all target files are writable, backs up every file
+  it replaces to `data/backups/<old version>-<time>/` (newest 3 kept), then
+  copies the new files over — rolling back from the backup if a copy fails.
+  **`config.php`, `data/` and `install/` are never touched.** Database changes
+  apply automatically on the next request (`schema_version` in `settings`).
+  Files that a newer release no longer ships are left in place.
+- **Private repository** — GitHub only answers with a token: set
+  *GitHub token* under Settings (a fine-grained token with read access to the
+  repository's contents). A public repository needs none. *Update repository*
+  changes where releases come from (default `wolffileseu/WolfTV_Web`).
+
+By hand: replace the files (or `git pull`), keep `config.php`.
 
 ## Configuration
 
@@ -94,6 +117,7 @@ except `db` and `security` can be overridden in **Settings** (stored in the
 | `twitch.channel` | channel for the Preview page player (Twitch embeds only on HTTPS pages) |
 | `panel.timezone` | PHP time zone for event times and timestamps, e.g. `Europe/Luxembourg` |
 | `automation.*` | rotation hours, manual hold minutes, event pre/post minutes, history size, min players |
+| `update.github_token`, `update.repo` | panel self-update: token for a private repository, release source |
 | `security.secure_cookies` | force the Secure cookie flag (HTTPS requests get it anyway) |
 
 Player names and server messages are shown with their in-game colours: all
@@ -116,11 +140,11 @@ overlay, the pages and the cron share requests.
   only `<span>` with a colour survives.
 - `overlay.php` is public (OBS can't log in) and shows only public data. Set
   an **access token** on the Overlay page to make its URL unguessable.
-- `config.php`, `tick.php`, `inc/`, `data/` and `*.sql` are denied by the
+- `config.php`, `tick.php`, `update.php`, `inc/`, `data/` and `*.sql` are denied by the
   bundled `.htaccess` files on Apache. On nginx add:
 
   ```nginx
-  location ~ ^/(config(\.example)?\.php|tick\.php|inc/|data/|install/schema\.sql) { deny all; }
+  location ~ ^/(config(\.example)?\.php|tick\.php|update\.php|inc/|data/|install/schema\.sql) { deny all; }
   location ~ \.(md|zip)$ { deny all; }
   ```
 

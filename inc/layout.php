@@ -29,7 +29,7 @@ function nav_items(): array
         'Overlay'   => ['overlay-settings.php', 'operator'],
         'Events'    => ['events.php',   'operator'],
         'Log'       => ['log.php',      'viewer'],
-        'Agent'     => ['maintenance.php', 'admin'],
+        'System'    => ['maintenance.php', 'admin'],
         'Settings'  => ['settings.php', 'admin'],
     ];
 }
@@ -100,6 +100,10 @@ function page_head(string $title): void
         if (role_at_least('admin') && is_dir(WOLFTV_ROOT . '/install')) {
             echo '<div class="flash warn">The <code>install/</code> folder is still on the server. '
                . 'Delete it — the panel is fully set up.</div>';
+        }
+        if (role_at_least('admin') && ($upd = update_available()) && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'maintenance.php') {
+            echo '<div class="flash warn">Panel update <b>' . h((string) $upd['latest']) . '</b> is available (running '
+               . h(WOLFTV_PANEL_VERSION) . ') — <a href="maintenance.php#panel">install it under System</a>.</div>';
         }
         foreach (flash_take() as $f) {
             $type = in_array($f['type'], ['ok', 'warn', 'error'], true) ? $f['type'] : 'warn';

@@ -6,7 +6,8 @@ $st     = state_get();
 $status = agent('GET', '/status');
 $now    = time();
 $ev     = event_active($now);
-$agentDown = isset($status['_error']);
+$agentErr  = agent_error($status);
+$agentDown = $agentErr !== null;
 
 page_head('Control');
 
@@ -52,7 +53,7 @@ echo '</div>';
 
 /* ---------- status strip ---------- */
 if ($agentDown) {
-    echo '<p class="err">Agent unreachable: ' . h($status['_error']) . '</p>';
+    echo '<p class="err">Agent: ' . h($agentErr) . '</p>';
 } else {
     $t = is_array($status['telemetry'] ?? null) ? $status['telemetry'] : [];
     $dot = fn(bool $v) => '<span class="dot ' . ($v ? 'on' : 'off') . '"></span>';

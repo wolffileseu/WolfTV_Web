@@ -13,12 +13,12 @@ define('WOLFTV_PANEL_VERSION', '1.2.0');
 $__cfgFile = WOLFTV_ROOT . '/config.php';
 if (!is_file($__cfgFile)) {
     // No config yet → send the user to the installer (unless we ARE it).
-    $self = $_SERVER['SCRIPT_NAME'] ?? '';
-    if (strpos($self, '/install/') === false && PHP_SAPI !== 'cli') {
-        header('Location: install/');
-        exit;
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, 'WolfTV Panel is not installed yet (no config.php) - open it in a browser to run the installer.' . PHP_EOL);
+        exit(1);
     }
-    $GLOBALS['__CFG'] = [];
+    header('Location: install/');
+    exit;
 } else {
     $GLOBALS['__CFG'] = require $__cfgFile;
 }
@@ -109,6 +109,7 @@ require __DIR__ . '/auth.php';
 require __DIR__ . '/agent.php';
 require __DIR__ . '/servers.php';
 require __DIR__ . '/layout.php';
+require __DIR__ . '/update.php';
 
 // ---- time zone + schema migrations --------------------------------------
 if (!empty($GLOBALS['__CFG']['db'])) {
