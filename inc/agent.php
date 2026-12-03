@@ -86,6 +86,21 @@ function agent_error(array $res): ?string
     return null;
 }
 
+/**
+ * The player on air, from /status: the agent's "following" (a name), else the
+ * client's own report -- unless that is only a slot number (what "follow" was
+ * given), which is no name to show or count.
+ */
+function status_following(array $status): string
+{
+    $f = trim((string) ($status['following'] ?? ''));
+    if ($f === '') {
+        $t = is_array($status['telemetry'] ?? null) ? $status['telemetry'] : [];
+        $f = trim((string) ($t['following'] ?? ''));
+    }
+    return ctype_digit($f) ? '' : $f;
+}
+
 /** Strip the internal _code/_error keys before passing an agent reply to JS. */
 function agent_clean(array $res): array
 {

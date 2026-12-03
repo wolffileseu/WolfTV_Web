@@ -28,7 +28,7 @@ function stats_record(int $now): void
     $addr = (string) ($status['server'] ?? '');
     $row = $addr !== '' ? resolve_server($addr) : null;
     $live = isset($tw['live']) && !empty($tw['enabled']) ? (int) (bool) $tw['live'] : null;
-    $following = (string) (($status['following'] ?? '') ?: ($t['following'] ?? ''));
+    $following = status_following($status);
 
     db()->prepare('INSERT IGNORE INTO stats_samples (camera, ts, on_air, twitch_live, viewers, server_addr, hostname, map, players, following)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')

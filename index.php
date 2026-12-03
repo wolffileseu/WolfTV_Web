@@ -71,7 +71,7 @@ if ($agentDown) {
     $cell('Pipeline',   $dot(!empty($status['pipeline'])) . (!empty($status['pipeline']) ? 'linked' : 'none'));
     $cell('Watchdog',   $dot(!empty($status['watchdog'])) . (!empty($status['watchdog']) ? 'armed' : 'off'));
     $cell('Map',        '<span class="mono">' . h((string)($t['map'] ?? '-')) . '</span>');
-    $following = (string) (($status['following'] ?? '') ?: ($t['following'] ?? '')) ?: '-';
+    $following = status_following($status) ?: '-';
     $cell('Following',  et_color($following));
 
     // sound

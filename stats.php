@@ -56,6 +56,7 @@ try {
     $maps = qa("SELECT map, COUNT(*) mins, AVG(CASE WHEN twitch_live = 1 THEN viewers END) avgv
                FROM stats_samples WHERE camera = ? AND ts >= ? AND on_air = 1 AND map <> '' GROUP BY map ORDER BY mins DESC LIMIT 15", [cam_id(), $since]);
     $cam = qa("SELECT following p, COUNT(*) mins FROM stats_samples WHERE camera = ? AND ts >= ? AND on_air = 1 AND following <> ''
+              AND following NOT REGEXP '^[0-9]+$'
               GROUP BY following ORDER BY mins DESC LIMIT 15", [cam_id(), $since]);
     $kills = qa('SELECT player p, SUM(kills) k FROM stats_kills WHERE camera = ? AND day >= ? GROUP BY player ORDER BY k DESC LIMIT 15',
                [cam_id(), date('Y-m-d', time() - $d * 86400)]);
