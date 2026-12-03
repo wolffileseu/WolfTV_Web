@@ -91,6 +91,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'preset'       => (string) ($_POST['preset'] ?? ''),
                 'gpu_render'   => (string) ($_POST['gpu_render'] ?? ''),
             ];
+            foreach (['overlay', 'logo'] as $k) {   // picture without OBS (agent 1.7+)
+                if (in_array($_POST[$k] ?? '', ['on', 'off'], true)) {
+                    $body[$k] = $_POST[$k];
+                }
+            }
             $res = agent('POST', '/stream/config', $body, 30);
             if ($err = agent_error($res)) {
                 flash('error', "Stream settings refused: $err");
@@ -225,6 +230,12 @@ $bitrateHint = ['480p' => 1500, '540p' => 2000, '720p' => 3500, '900p' => 4500, 
       <?php if (!empty($sq['encoder_note'])): ?><div class="warn" style="font-size:12px"><?= h((string) $sq['encoder_note']) ?></div><?php endif; ?>
       <div class="dim" style="font-size:12px">rendering: <?= h((string) ($sq['render'] ?? '-')) ?><?= !empty($sq['screen']) ? ' · virtual screen ' . h((string) $sq['screen']) : '' ?></div>
     </td></tr>
+    <?php if (($sq['mode'] ?? '') === 'ffmpeg' && isset($sq['screen_control'])): $scc = (array) $sq['screen_control']; ?>
+    <tr><th>On air</th><td class="mono"><?= h((string) ($scc['on_air'] ?? '-')) ?>
+      <span class="dim" style="font-size:12px">(live / replay / standby picture — switched by the agent, no OBS needed)</span>
+      <?php if (!empty($scc['error'])): ?><div class="warn" style="font-size:12px"><?= h((string) $scc['error']) ?></div><?php endif; ?>
+    </td></tr>
+    <?php endif; ?>
   </tbody></table>
 
   <?php if ($hw !== null && !$hasGPU && in_array($eff['resolution'] ?? '', ['900p', '1080p', '1440p', '2160p'], true)): ?>
@@ -251,6 +262,12 @@ $bitrateHint = ['480p' => 1500, '540p' => 2000, '720p' => 3500, '900p' => 4500, 
       <option<?= ($eff['preset'] ?? 'veryfast') === $p ? ' selected' : '' ?>><?= h((string) $p) ?></option><?php endforeach; ?></select></label>
     <label><span>GPU rendering <small>(Linux)</small></span><select name="gpu_render"><?php foreach (['auto' => 'auto (GPU when there is one)', 'on' => 'on', 'off' => 'off (CPU, Mesa)'] as $k => $v): ?>
       <option value="<?= $k ?>"<?= ($eff['gpu_render'] ?? 'auto') === $k ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+    <?php if (($sq['mode'] ?? '') === 'ffmpeg' && isset($sq['screen_control'])): $sset = (array) ($sq['settings'] ?? []); ?>
+    <label><span>Text overlay <small>(server, map, player)</small></span><select name="overlay"><?php foreach (['on' => 'on', 'off' => 'off'] as $k => $v): ?>
+      <option value="<?= $k ?>"<?= (($sset['overlay'] ?? '') ?: 'on') === $k ? ' selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></label>
+    <label><span>Logo <small>(top right; own: logo.png next to config.json)</small></span><select name="logo"><?php foreach (['on' => 'on', 'off' => 'off'] as $k => $v): ?>
+      <option value="<?= $k ?>"<?= (($sset['logo'] ?? '') ?: 'on') === $k ? ' selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></label>
+    <?php endif; ?>
     <div class="btnrow" style="grid-column:1/-1"><button type="submit">Apply</button>
       <span class="dim" style="font-size:12px">applies live: ET switches resolution, the stream restarts for a few seconds</span></div>
   </form>

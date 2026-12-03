@@ -163,7 +163,8 @@ async function refresh(){
   const d = await getJSON('replay.php?ajax=state');
   const sc = d.scene || {};
   document.getElementById('curscene').textContent =
-    sc.scene || (sc.error ? 'agent: ' + sc.error : (d.error || '–'));
+    sc.scene ? sc.scene + (sc.on_air && sc.on_air !== sc.scene ? ' (on air: ' + sc.on_air + ')' : '')
+             : (sc.error ? 'agent: ' + sc.error : (d.error || '–'));
   const rp = d.replay || {};
   const st = document.getElementById('rpstate');
   st.textContent = rp.phase || (rp.active ? 'active' : 'idle');

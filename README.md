@@ -30,7 +30,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
 | **Events** | operator | schedule servers the broadcast joins around a time window |
 | **Log** | viewer | the agent's log, streamed and colour-coded |
-| **System** | admin | panel version and one-click panel update; **Stream quality** (resolution 480p–2160p, fps, bitrate, encoder auto/x264/NVENC/VA-API/QuickSync/AMF, GPU rendering, detected hardware — applied live by the agent); **Connect with Twitch** (client ID/secret + one-click login, applied live by the agent); agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
+| **System** | admin | panel version and one-click panel update; **Stream quality** (resolution 480p–2160p, fps, bitrate, encoder auto/x264/NVENC/VA-API/QuickSync/AMF, GPU rendering, detected hardware, and without OBS the built-in text overlay / logo and what is on air — applied live by the agent); **Connect with Twitch** (client ID/secret + one-click login, applied live by the agent); agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
 | **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
 **Automation** — `tick.php` runs every minute from cron. Priority: active
@@ -67,7 +67,7 @@ anything said into the game (`423`). Needs agent 1.3.1+.
 - PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring`; `zip` for one-click panel updates (`gd` is not needed)
 - MySQL or MariaDB
 - A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
-  (v1.2+ for the System page, v1.3+ for the chat bridge, v1.3.2+ for *Connect with Twitch*, v1.5+ for *Stream quality*; an agent with `obs_enabled: false` shows *ET only — no OBS*) reachable from the panel host
+  (v1.2+ for the System page, v1.3+ for the chat bridge, v1.3.2+ for *Connect with Twitch*, v1.5+ for *Stream quality*, v1.7+ for overlay / logo without OBS; an agent with `obs_enabled: false` shows *ET only — no OBS*) reachable from the panel host
 
 ## Install
 
