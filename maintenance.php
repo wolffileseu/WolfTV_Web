@@ -2,7 +2,8 @@
 /**
  * WolfTV Panel — system (admin): the panel's own self-update, and agent
  * maintenance: version + self-update, restart, config reload, Discord alert
- * test, Twitch link, liveness and crash info.
+ * test, Twitch link, stream quality (resolution, fps, bitrate, encoder, GPU),
+ * liveness and crash info.
  */
 require __DIR__ . '/inc/bootstrap.php';
 require_login();
@@ -81,6 +82,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 activity('agent config reloaded by ' . actor());
             }
             break;
+        case 'stream':
+            $body = [
+                'resolution'   => (string) ($_POST['resolution'] ?? ''),
+                'fps'          => (int) ($_POST['fps'] ?? 0),
+                'bitrate_kbps' => (int) ($_POST['bitrate_kbps'] ?? 0),
+                'encoder'      => (string) ($_POST['encoder'] ?? ''),
+                'preset'       => (string) ($_POST['preset'] ?? ''),
+                'gpu_render'   => (string) ($_POST['gpu_render'] ?? ''),
+            ];
+            $res = agent('POST', '/stream/config', $body, 30);
+            if ($err = agent_error($res)) {
+                flash('error', "Stream settings refused: $err");
+            } else {
+                $notes = array_map('strval', (array) ($res['notes'] ?? []));
+                flash('ok', 'Stream settings saved' . ($notes ? ': ' . implode('; ', $notes) : '') . '.');
+                activity(sprintf('stream quality %s %d fps %d kbit/s, encoder %s by %s', $body['resolution'], $body['fps'],
+                    $body['bitrate_kbps'], $body['encoder'], actor()));
+            }
+            redirect('maintenance.php#stream');
+        case 'stream_hw':
+            $res = agent_long('GET', '/stream/hw?refresh=1');
+            if ($err = agent_error($res)) {
+                flash('error', "Hardware detection failed: $err");
+            } else {
+                flash('ok', 'Hardware detected again: encoder ' . ($res['encoder_used'] ?? '?') . '.');
+            }
+            redirect('maintenance.php#stream');
         case 'alert_test':
             $res = agent('POST', '/alerts/test', [], 30);
             if ($err = agent_error($res)) {
@@ -150,6 +178,95 @@ rsort($baks);
     <?php endif; ?>
   </div>
   <p class="dim" style="font-size:12px;margin:10px 0 0">From a shell: <code>sudo -u www-data php <?= h(WOLFTV_ROOT) ?>/update.php --install</code></p>
+</div>
+
+<?php
+$sq = $down ? [] : agent('GET', '/stream/config', null, 8);
+$sqOld = !$down && (int) ($sq['_code'] ?? 0) === 404;
+$sqErr = $down || $sqOld ? null : agent_error($sq);
+$eff = is_array($sq['effective'] ?? null) ? $sq['effective'] : [];
+$hw  = is_array($sq['hw'] ?? null) ? $sq['hw'] : null;
+$hasGPU = false;
+foreach ((array) ($hw['gpus'] ?? []) as $g) {
+    if (in_array($g['vendor'] ?? '', ['nvidia', 'intel', 'amd'], true)) {
+        $hasGPU = true;
+    }
+}
+$encLabel = ['auto' => 'auto (best available)', 'x264' => 'x264 — CPU', 'nvenc' => 'NVENC — NVIDIA',
+             'vaapi' => 'VA-API — Intel/AMD (Linux)', 'qsv' => 'QuickSync — Intel (Windows)', 'amf' => 'AMF — AMD (Windows)'];
+$bitrateHint = ['480p' => 1500, '540p' => 2000, '720p' => 3500, '900p' => 4500, '1080p' => 6000, '1440p' => 9000, '2160p' => 15000];
+?>
+<div class="card" id="stream">
+  <h2>Stream quality</h2>
+  <?php if ($down): ?>
+    <p class="dim">The agent is offline.</p>
+  <?php elseif ($sqOld): ?>
+    <p class="dim">This needs agent v1.5.0 or newer — install the agent update below.</p>
+  <?php elseif ($sqErr): ?>
+    <p class="err"><?= h($sqErr) ?></p>
+  <?php else: ?>
+  <table class="kv"><tbody>
+    <tr><th>Streaming</th><td class="mono"><?= h(['obs' => 'OBS', 'ffmpeg' => 'agent (ffmpeg, no OBS)', 'none' => 'nothing — no OBS and no stream URL'][$sq['mode'] ?? 'none'] ?? '-') ?></td></tr>
+    <tr><th>Hardware</th><td class="mono"><?php
+      if ($hw === null) {
+          echo '<span class="dim">detecting…</span>';
+      } else {
+          $names = [];
+          foreach ((array) ($hw['gpus'] ?? []) as $g) {
+              $names[] = h((string) ($g['name'] ?? '?')) . ' <span class="dim">(' . h((string) ($g['vendor'] ?? '')) . ')</span>';
+          }
+          echo $names ? implode('<br>', $names) : '<span class="dim">no GPU</span>';
+          echo '<div class="dim" style="font-size:12px;margin-top:4px">usable encoders: ' . h(implode(', ', (array) ($hw['encoders'] ?? []))) . '</div>';
+      }
+    ?></td></tr>
+    <tr><th>In use</th><td class="mono"><?= h((string) ($eff['width'] ?? '?')) ?>×<?= h((string) ($eff['height'] ?? '?')) ?>
+      · <?= (int) ($eff['fps'] ?? 0) ?> fps · <?= (int) ($eff['bitrate_kbps'] ?? 0) ?> kbit/s
+      · encoder <b><?= h((string) ($sq['encoder_used'] ?? $eff['encoder'] ?? '?')) ?></b>
+      <?php if (!empty($sq['encoder_note'])): ?><div class="warn" style="font-size:12px"><?= h((string) $sq['encoder_note']) ?></div><?php endif; ?>
+      <div class="dim" style="font-size:12px">rendering: <?= h((string) ($sq['render'] ?? '-')) ?><?= !empty($sq['screen']) ? ' · virtual screen ' . h((string) $sq['screen']) : '' ?></div>
+    </td></tr>
+  </tbody></table>
+
+  <?php if ($hw !== null && !$hasGPU && in_array($eff['resolution'] ?? '', ['900p', '1080p', '1440p', '2160p'], true)): ?>
+    <p class="flash warn" style="margin-top:12px">No GPU: ET and the encoder run on the CPU. Above 720p that needs a strong CPU (8+ fast cores) — on 4 cores choose 720p.</p>
+  <?php endif; ?>
+
+  <style>
+    #stream .sqform{display:grid;gap:12px 18px;margin-top:16px}
+    @media(min-width:760px){#stream .sqform{grid-template-columns:repeat(3,1fr)}}
+    #stream .sqform label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--dim)}
+    #stream .sqform select,#stream .sqform input{width:100%}
+  </style>
+  <form method="post" class="sqform">
+    <?= csrf_field() ?><input type="hidden" name="do" value="stream">
+    <label>Resolution<select name="resolution" id="sq-res"><?php foreach ((array) ($sq['resolutions'] ?? []) as $r): ?>
+      <option value="<?= h((string) $r) ?>"<?= ($eff['resolution'] ?? '') === $r ? ' selected' : '' ?> data-kbps="<?= (int) ($bitrateHint[$r] ?? 3500) ?>"><?= h((string) $r) ?></option><?php endforeach; ?></select></label>
+    <label>Frames per second<select name="fps"><?php foreach ([24, 30, 48, 50, 60] as $f): ?>
+      <option<?= (int) ($eff['fps'] ?? 30) === $f ? ' selected' : '' ?>><?= $f ?></option><?php endforeach; ?></select></label>
+    <label>Bitrate (kbit/s)<input name="bitrate_kbps" id="sq-kbps" type="number" min="300" max="50000" step="100" value="<?= (int) ($eff['bitrate_kbps'] ?? 3500) ?>"></label>
+    <label>Encoder<select name="encoder"><?php foreach ((array) ($sq['encoders'] ?? []) as $e):
+        $usable = $e === 'auto' || $hw === null || in_array($e, (array) ($hw['encoders'] ?? []), true); ?>
+      <option value="<?= h((string) $e) ?>"<?= ($eff['encoder'] ?? 'auto') === $e ? ' selected' : '' ?>><?= h($encLabel[$e] ?? $e) ?><?= $usable ? '' : ' — not available here' ?></option><?php endforeach; ?></select></label>
+    <label><span>x264 preset <small>(CPU only)</small></span><select name="preset"><?php foreach ((array) ($sq['presets'] ?? []) as $p): ?>
+      <option<?= ($eff['preset'] ?? 'veryfast') === $p ? ' selected' : '' ?>><?= h((string) $p) ?></option><?php endforeach; ?></select></label>
+    <label><span>GPU rendering <small>(Linux)</small></span><select name="gpu_render"><?php foreach (['auto' => 'auto (GPU when there is one)', 'on' => 'on', 'off' => 'off (CPU, Mesa)'] as $k => $v): ?>
+      <option value="<?= $k ?>"<?= ($eff['gpu_render'] ?? 'auto') === $k ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></label>
+    <div class="btnrow" style="grid-column:1/-1"><button type="submit">Apply</button>
+      <span class="dim" style="font-size:12px">applies live: ET switches resolution, the stream restarts for a few seconds</span></div>
+  </form>
+  <div class="btnrow" style="margin-top:10px"><?= mbtn('stream_hw', 'Detect hardware again') ?>
+    <span class="dim" style="font-size:12px">after adding a GPU or drivers (runs test encodes, takes a few seconds)</span></div>
+  <script>
+  (function () {
+    var r = document.getElementById('sq-res'), k = document.getElementById('sq-kbps'), touched = false;
+    if (!r || !k) return;
+    k.addEventListener('input', function () { touched = true; });
+    r.addEventListener('change', function () {
+      if (!touched) k.value = r.options[r.selectedIndex].getAttribute('data-kbps');
+    });
+  })();
+  </script>
+  <?php endif; ?>
 </div>
 
 <?php
