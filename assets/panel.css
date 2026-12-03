@@ -1,0 +1,229 @@
+/* WolfTV Panel — broadcast control aesthetic.
+   Palette: signal-black field, phosphor amber (ET's own text color),
+   on-air red used ONLY for live/error states, cool slate for structure. */
+
+:root{
+  --bg:        #0d0f12;
+  --panel:     #141821;
+  --panel-2:   #1a1f2a;
+  --line:      #232a36;
+  --line-2:    #2e3644;
+  --ink:       #e8e6dd;
+  --dim:       #8b93a1;
+  --amber:     #e8b53f;   /* phosphor / primary */
+  --amber-dim: #a9842f;
+  --live:      #e5484d;   /* on-air only */
+  --ok:        #4bcf7a;
+  --axis:      #e0685a;
+  --allies:    #4a9fd5;
+  --spec:      #9c987f;
+  --radius:    10px;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.55 var(--sans);
+  background-image:
+    radial-gradient(1200px 400px at 80% -10%, rgba(232,181,63,.06), transparent),
+    linear-gradient(transparent 95%, rgba(255,255,255,.015) 95%);
+  background-size:auto, 100% 3px;
+}
+a{color:var(--amber); text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ---------- top bar ---------- */
+.topbar{
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:center; gap:20px;
+  padding:0 20px; min-height:56px;
+  background:linear-gradient(180deg,#161b24,#111620);
+  border-bottom:1px solid var(--line-2);
+  position:sticky; top:0; z-index:10;
+}
+.brand{display:flex; flex-direction:column; line-height:1; gap:3px}
+.brand-mark{font:700 20px/1 var(--mono); letter-spacing:1px}
+.brand-tv{color:var(--live)}
+.brand-sub{font:500 9px/1 var(--mono); letter-spacing:3px; text-transform:uppercase; color:var(--dim)}
+.mainnav{
+  display:flex; gap:4px; min-width:0;
+  overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+.mainnav::-webkit-scrollbar{display:none}
+.mainnav a{white-space:nowrap; flex:0 0 auto}
+.mainnav a{
+  padding:7px 13px; border-radius:7px; color:var(--dim);
+  font:600 13px/1 var(--sans); letter-spacing:.2px;
+}
+.mainnav a:hover{color:var(--ink); background:var(--panel); text-decoration:none}
+.mainnav a.active{color:var(--bg); background:var(--amber)}
+.userbox{display:flex; align-items:center; gap:8px}
+.uname{font:600 13px/1 var(--sans)}
+.urole{font:600 9px/1 var(--mono); text-transform:uppercase; letter-spacing:1px;
+  color:var(--amber); border:1px solid var(--amber-dim); padding:3px 6px; border-radius:5px}
+.logout{color:var(--dim); font-size:18px; padding:2px 6px}
+.logout:hover{color:var(--live); text-decoration:none}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1180px; margin:22px auto; padding:0 18px}
+.foot{max-width:1180px; margin:30px auto 40px; padding:14px 18px 0;
+  border-top:1px solid var(--line); display:flex; gap:14px;
+  font:500 12px/1 var(--mono); color:var(--dim)}
+.dim{color:var(--dim)}
+.ok{color:var(--ok)} .err{color:var(--live)}
+
+/* ---------- cards ---------- */
+.card{
+  background:var(--panel); border:1px solid var(--line);
+  border-radius:var(--radius); padding:18px 20px; margin-bottom:18px;
+}
+.card > h2{
+  margin:0 0 14px; font:600 12px/1 var(--mono);
+  letter-spacing:2px; text-transform:uppercase; color:var(--dim);
+  display:flex; align-items:center; gap:10px;
+}
+.card > h2::before{content:""; width:6px; height:6px; border-radius:1px; background:var(--amber)}
+.card > h3{margin:16px 0 8px; font:600 13px/1 var(--sans); color:var(--ink)}
+.grid{display:grid; gap:18px}
+@media(min-width:760px){ .grid.cols-2{grid-template-columns:1fr 1fr} }
+
+/* ---------- status strip ---------- */
+.statusgrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:1px;
+  background:var(--line); border:1px solid var(--line); border-radius:8px; overflow:hidden;
+  margin-bottom:18px}
+.stat{background:var(--panel-2); padding:12px 14px}
+.stat .k{font:600 9px/1 var(--mono); letter-spacing:1.5px; text-transform:uppercase; color:var(--dim)}
+.stat .v{margin-top:6px; font:600 16px/1.1 var(--sans)}
+.stat .v.mono{font-family:var(--mono); font-size:14px}
+
+/* signal dot */
+.dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:baseline}
+.dot.on{background:var(--ok); box-shadow:0 0 8px var(--ok)}
+.dot.off{background:var(--line-2)}
+.dot.live{background:var(--live); box-shadow:0 0 10px var(--live); animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* on-air banner */
+.onair{display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:6px;
+  font:700 11px/1 var(--mono); letter-spacing:2px; text-transform:uppercase}
+.onair.live{background:rgba(229,72,77,.14); color:var(--live); border:1px solid rgba(229,72,77,.4)}
+.onair.idle{background:var(--panel-2); color:var(--dim); border:1px solid var(--line)}
+
+/* ---------- tables ---------- */
+table{width:100%; border-collapse:collapse}
+th,td{padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle}
+thead th{font:600 10px/1 var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--dim)}
+tbody tr:hover{background:var(--panel-2)}
+td.mono,.mono{font-family:var(--mono); font-size:13px}
+
+/* ---------- forms/buttons ---------- */
+input,select{
+  background:var(--bg); color:var(--ink); border:1px solid var(--line-2);
+  border-radius:7px; padding:8px 10px; font:14px var(--sans);
+}
+input:focus,select:focus{outline:2px solid var(--amber-dim); outline-offset:0; border-color:var(--amber-dim)}
+button{
+  background:var(--amber); color:#1a1406; border:0; border-radius:7px;
+  padding:8px 15px; font:700 13px/1 var(--sans); cursor:pointer; letter-spacing:.2px;
+}
+button:hover{filter:brightness(1.08)}
+button.sec{background:var(--panel-2); color:var(--ink); border:1px solid var(--line-2)}
+button.sec:hover{border-color:var(--amber-dim)}
+button.danger{background:var(--live); color:#fff}
+.btnrow{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+
+/* broadcast header: state chips left, actions right */
+.bcast-head{justify-content:space-between; align-items:center; gap:14px; margin-bottom:16px}
+.bcast-status{gap:10px}
+.bcast-actions{gap:10px; flex-wrap:nowrap}
+
+/* ---------- badges / teams ---------- */
+.badge{display:inline-block; padding:2px 9px; border-radius:20px; font:600 11px/1.4 var(--mono);
+  background:var(--panel-2); border:1px solid var(--line-2); color:var(--dim)}
+.badge.on{color:var(--amber); border-color:var(--amber-dim)}
+.t-axis{color:var(--axis)} .t-allies{color:var(--allies)} .t-spec{color:var(--spec)}
+.tag-bot{font:600 9px/1 var(--mono); border:1px solid var(--spec); color:var(--spec);
+  padding:1px 5px; border-radius:3px; margin-left:6px}
+
+/* ---------- feed ---------- */
+.feedcols{display:grid; gap:18px}
+@media(min-width:820px){ .feedcols{grid-template-columns:2fr 1fr} }
+.k-kill{color:var(--axis)} .k-selfkill,.k-death{color:var(--spec)}
+.k-revive{color:var(--ok)}
+.k-dynamite_explode,.k-dynamite_plant{color:var(--amber)}
+.k-objective_taken,.k-objective_secured,.k-checkpoint,.k-construction{color:var(--allies)}
+.k-round_start,.k-round_end{color:#b98cff}
+tr.hl{background:rgba(232,181,63,.08)}
+#log{height:70vh; overflow:auto; margin-top:12px; background:#0a0c10; border:1px solid var(--line);
+  border-radius:8px; padding:12px; font:12px/1.5 var(--mono); white-space:pre-wrap}
+
+/* ---------- login ---------- */
+.loginbody{display:grid; place-items:center; min-height:100vh}
+.loginwrap{width:min(380px,92vw); text-align:center}
+.loginmark{font:700 40px/1 var(--mono); letter-spacing:2px}
+.loginsub{font:600 10px/1 var(--mono); letter-spacing:5px; text-transform:uppercase; color:var(--dim); margin:8px 0 28px}
+.loginform{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; text-align:left}
+.loginform label{display:block; font:600 10px/1 var(--mono); letter-spacing:1.5px; text-transform:uppercase; color:var(--dim); margin-bottom:16px}
+.loginform input{width:100%; margin-top:7px}
+.loginform button{width:100%; margin-top:6px; padding:11px}
+.formerr{background:rgba(229,72,77,.12); border:1px solid rgba(229,72,77,.4); color:var(--live);
+  padding:9px 12px; border-radius:7px; font-size:13px; margin:0 0 16px}
+
+/* ---------- meters (system monitor) ---------- */
+.meter{height:8px; background:var(--bg); border:1px solid var(--line-2); border-radius:5px; overflow:hidden; margin-top:8px}
+.meter > span{display:block; height:100%; background:linear-gradient(90deg,var(--amber-dim),var(--amber))}
+.meter.hot > span{background:linear-gradient(90deg,#b5622f,var(--live))}
+
+/* reduced motion */
+@media(prefers-reduced-motion:reduce){ .dot.live{animation:none} }
+
+
+/* ---------- mobile ---------- */
+@media(max-width:720px){
+  /* brand + user in row 1, nav gets its own scrollable row below */
+  .topbar{
+    grid-template-columns:auto auto;
+    justify-content:space-between;
+    gap:10px; padding:8px 14px;
+  }
+  .mainnav{
+    grid-column:1 / -1;
+    order:3;
+    padding-bottom:6px;
+    margin:0 -14px; padding-left:14px; padding-right:14px;
+  }
+  .mainnav a{padding:8px 12px; font-size:14px}
+
+  .wrap{margin:14px auto; padding:0 12px}
+  .card{padding:14px 15px; margin-bottom:14px}
+
+  /* status + system tiles: two columns reads better than cramped auto-fit */
+  .statusgrid{grid-template-columns:1fr 1fr; margin-bottom:14px}
+  .stat{padding:11px 12px}
+  .stat .v{font-size:15px}
+
+  /* on-air row wraps cleanly instead of squeezing */
+  .btnrow{gap:8px}
+  .bcast-head{flex-direction:column; align-items:stretch; gap:12px; margin-bottom:14px}
+  .bcast-status{justify-content:flex-start}
+  .bcast-actions{width:100%}
+  .bcast-actions form{flex:1 1 0; min-width:0}
+  .bcast-actions button{width:100%; padding:11px 8px}
+  .onair{font-size:10px; padding:5px 10px}
+
+  /* tables: let wide ones scroll instead of overflowing the card */
+  .card table{display:block; overflow-x:auto; white-space:nowrap}
+
+  #log{height:60vh; font-size:11px}
+  .feedcols{gap:14px}
+}
+
+@media(max-width:420px){
+  .brand-mark{font-size:18px}
+  .brand-sub{letter-spacing:2px}
+  .statusgrid{grid-template-columns:1fr}
+}

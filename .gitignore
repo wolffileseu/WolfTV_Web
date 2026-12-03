@@ -1,0 +1,15 @@
+# local configuration & secrets — never commit
+config.php
+
+# runtime data
+data/*
+!data/.gitkeep
+
+# editor / os
+*.swp
+.DS_Store
+.idea/
+.vscode/
+
+# original upload archive
+*.zip

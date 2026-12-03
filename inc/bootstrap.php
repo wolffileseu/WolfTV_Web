@@ -1,0 +1,112 @@
+<?php
+/**
+ * WolfTV Panel — bootstrap.
+ * Loads config, starts the session, wires the include files.
+ * Every entry point begins with: require __DIR__ . '/inc/bootstrap.php';
+ */
+declare(strict_types=1);
+
+define('WOLFTV_ROOT', dirname(__DIR__));
+
+// ---- config ------------------------------------------------------------
+$__cfgFile = WOLFTV_ROOT . '/config.php';
+if (!is_file($__cfgFile)) {
+    // No config yet → send the user to the installer (unless we ARE it).
+    $self = $_SERVER['SCRIPT_NAME'] ?? '';
+    if (strpos($self, '/install/') === false && PHP_SAPI !== 'cli') {
+        header('Location: install/');
+        exit;
+    }
+    $GLOBALS['__CFG'] = [];
+} else {
+    $GLOBALS['__CFG'] = require $__cfgFile;
+}
+
+/**
+ * Read a config section or dotted key: cfg('db'), cfg('agent.token').
+ *
+ * Values stored in the database (settings table, `cfg:` prefix) win over
+ * config.php, which is what makes them editable in the panel. The `db` and
+ * `security` sections are deliberately file-only: the database credentials
+ * are needed before the database exists, and locking yourself out of your
+ * own session by editing cookie flags in a web form is a bad afternoon.
+ */
+function cfg(string $key, $default = null)
+{
+    if (strpos($key, 'db') !== 0 && strpos($key, 'security') !== 0) {
+        $ov = cfg_overrides();
+        if (array_key_exists($key, $ov)) {
+            $v = $ov[$key];
+            return (is_string($v) && ctype_digit($v)) ? (int) $v : $v;
+        }
+    }
+    $parts = explode('.', $key);
+    $ref = $GLOBALS['__CFG'];
+    foreach ($parts as $p) {
+        if (is_array($ref) && array_key_exists($p, $ref)) {
+            $ref = $ref[$p];
+        } else {
+            return $default;
+        }
+    }
+    return $ref;
+}
+
+/** Config overrides held in the database, keyed without the `cfg:` prefix. */
+function cfg_overrides(bool $reload = false): array
+{
+    static $loaded = null;
+    if ($loaded !== null && !$reload) {
+        return $loaded;
+    }
+    $loaded = [];   // assigned first: an inner cfg() call during the query
+                    // (e.g. from the DB connect) sees this and stops here
+    if (!function_exists('q') || empty($GLOBALS['__CFG']['db'])) {
+        return $loaded;
+    }
+    try {
+        foreach (q('SELECT k, v FROM settings WHERE k LIKE ?', ['cfg:%'])->fetchAll() as $r) {
+            $loaded[substr($r['k'], 4)] = $r['v'];
+        }
+    } catch (Throwable $e) {
+        // No database yet (installer / migration) -- fall back to the file.
+    }
+    return $loaded;
+}
+
+/** Store a config override; null removes it and restores the config.php value. */
+function cfg_set(string $key, $value): void
+{
+    if ($value === null) {
+        q('DELETE FROM settings WHERE k = ?', ['cfg:' . $key]);
+    } else {
+        q('INSERT INTO settings (k, v) VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE v = VALUES(v)', ['cfg:' . $key, (string) $value]);
+    }
+    cfg_overrides(true);
+}
+
+/** True if this key currently comes from the database rather than config.php. */
+function cfg_is_override(string $key): bool
+{
+    return array_key_exists($key, cfg_overrides());
+}
+
+// ---- includes ----------------------------------------------------------
+require __DIR__ . '/db.php';
+require __DIR__ . '/helpers.php';
+require __DIR__ . '/auth.php';
+require __DIR__ . '/agent.php';
+require __DIR__ . '/servers.php';
+require __DIR__ . '/layout.php';
+
+// ---- session (web only) ------------------------------------------------
+if (PHP_SAPI !== 'cli') {
+    session_name('wolftv_sess');
+    session_set_cookie_params([
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure'   => (bool) cfg('security.secure_cookies', false),
+    ]);
+    session_start();
+}
