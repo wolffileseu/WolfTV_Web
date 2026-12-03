@@ -42,7 +42,8 @@ forwards the game chat to the agent, which keeps the merged chat (game,
 panel, Twitch) and says messages into the game as the camera:
 `[Web] name: text` from the public **watch page**, `[Twitch] name: text`
 from `!say` in the Twitch chat; optionally the game chat is posted into
-Twitch. On the **Chat** page admins switch it on and set who may use `!say`
+Twitch (`🎮 name: text`; server messages such as spree records as
+`📢 [Server] text`, which can be switched off separately). On the **Chat** page admins switch it on and set who may use `!say`
 on Twitch (nobody / moderators / VIPs / subscribers / everyone), cooldowns,
 the pace into the game and blocked words (those live in the agent's
 `chat.json`); the panel adds the public page, a per-visitor cooldown, name

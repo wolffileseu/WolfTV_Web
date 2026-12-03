@@ -53,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'twitch_command'      => trim((string) ($_POST['twitch_command'] ?? '!say')),
                 'twitch_cooldown_sec' => (int) ($_POST['twitch_cooldown_sec'] ?? 30),
                 'et_to_twitch'        => !empty($_POST['et_to_twitch']),
+                'et_server_to_twitch' => !empty($_POST['et_server_to_twitch']),
                 'say_interval_ms'     => (int) round(((float) ($_POST['say_interval'] ?? 2.5)) * 1000),
                 'max_len'             => (int) ($_POST['max_len'] ?? 100),
                 'blocked_words'       => $words,
@@ -198,6 +199,8 @@ page_head('Chat');
       </div>
       <label><input type="checkbox" name="et_to_twitch"<?= $chk(!empty($ac['et_to_twitch'])) . $dis ?>> Post the game chat into the Twitch chat
         <span class="dim">(needs the agent's Twitch token with <code>chat:read chat:edit</code>)</span></label>
+      <label><input type="checkbox" name="et_server_to_twitch"<?= $chk(!isset($ac['et_server_to_twitch']) || !empty($ac['et_server_to_twitch'])) . $dis ?>> &hellip; also server messages (records, banners), shown as <code>📢 [Server] &hellip;</code>
+        <span class="dim">(players appear as <code>🎮 name: text</code>)</span></label>
     </div>
   </div>
   <?php if ($isAdmin): ?><div class="btnrow" style="margin-top:12px"><button type="submit">Save</button></div><?php endif; ?>
