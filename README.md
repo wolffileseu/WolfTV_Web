@@ -14,6 +14,15 @@ produce the stream.
 This is the operator's cockpit: see broadcast status, switch servers,
 follow players, schedule events, cut replays and keep the agent up to date.
 
+<p align="center">
+  <a href="https://wolffileseu.github.io/WolfTV/assets/shots/control.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/control.webp" alt="Control page" width="49%"></a>
+  <a href="https://wolffileseu.github.io/WolfTV/assets/shots/angles.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/angles.webp" alt="Camera angles: multiview" width="49%"></a>
+  <a href="https://wolffileseu.github.io/WolfTV/assets/shots/chat.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/chat.webp" alt="Chat bridge" width="49%"></a>
+  <a href="https://wolffileseu.github.io/WolfTV/assets/shots/stats.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/stats.webp" alt="Statistics" width="49%"></a>
+</p>
+<p align="center"><sub>More pictures (stream, phone, every page) in the
+<a href="https://wolffileseu.github.io/WolfTV/#tour">installation guide</a>.</sub></p>
+
 ## What it does
 
 | Page | Role | What |
