@@ -14,7 +14,7 @@
  * Global: users, panel configuration, backups, updates, chat bans.
  *
  * The current camera: web pages take ?cam=N (kept in the session, the
- * switcher in the top bar), public pages (watch, overlay) take ?cam=N only,
+ * camera list in the menu), public pages (watch, overlay) take ?cam=N only,
  * tick.php runs once per camera (--cam=N).
  */
 declare(strict_types=1);
@@ -48,7 +48,7 @@ function cam_list(bool $reload = false): array
     return $list;
 }
 
-/** More than one camera configured (shows the switcher, prefixes the log). */
+/** More than one camera configured (camera list in the menu, log prefix). */
 function cam_multi(): bool
 {
     return count(cam_list()) > 1;

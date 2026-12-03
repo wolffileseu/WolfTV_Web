@@ -39,44 +39,6 @@ a{color:var(--ink); text-decoration:none; border-bottom:1px solid rgba(227,38,28
 nav a,a.logout,a.btn,.brand a{border-bottom:0}
 a:hover{text-decoration:underline}
 
-/* ---------- top bar ---------- */
-.topbar{
-  display:grid;
-  grid-template-columns:auto 1fr auto;
-  align-items:center; gap:20px;
-  padding:0 20px; min-height:56px;
-  background:linear-gradient(180deg,#161b24,#111620);
-  border-bottom:1px solid var(--line-2);
-  position:sticky; top:0; z-index:10;
-}
-.brand{display:flex; align-items:center; gap:10px; line-height:1}
-.brand img{height:38px; width:auto; display:block}
-.brand-text{display:flex; flex-direction:column; gap:3px}
-.brand-mark{font:700 20px/1 var(--mono); letter-spacing:1px}
-.brand-tv{color:var(--live)}
-.brand-sub{font:500 9px/1 var(--mono); letter-spacing:3px; text-transform:uppercase; color:var(--dim)}
-.mainnav{
-  display:flex; gap:4px; min-width:0;
-  overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;
-}
-.mainnav::-webkit-scrollbar{display:none}
-.mainnav a{white-space:nowrap; flex:0 0 auto}
-.mainnav a{
-  padding:7px 11px; border-radius:7px; color:var(--dim);
-  font:600 13px/1 var(--sans); letter-spacing:.2px;
-}
-.mainnav a:hover{color:var(--ink); background:var(--panel); text-decoration:none}
-.mainnav a.active{color:#fff; background:var(--brand)}
-.userbox{display:flex; align-items:center; gap:8px}
-.uname{font:600 13px/1 var(--sans)}
-.urole{font:600 9px/1 var(--mono); text-transform:uppercase; letter-spacing:1px;
-  color:var(--brand); border:1px solid var(--brand-dim); padding:3px 6px; border-radius:5px}
-.logoutform{margin:0}
-.logout{background:none; border:0; color:var(--dim); padding:4px 6px; cursor:pointer; display:flex}
-.logout:hover{color:var(--live); filter:none}
-
-@media(max-width:1600px){ .brand-text{display:none} }
-@media(max-width:1420px){ .mainnav a{padding:7px 8px; font-size:12.5px} .uname{display:none} }
 
 /* ---------- layout ---------- */
 .wrap{max-width:1180px; margin:22px auto; padding:0 18px}
@@ -210,20 +172,6 @@ tr.hl{background:rgba(232,181,63,.08)}
 
 /* ---------- mobile ---------- */
 @media(max-width:720px){
-  /* brand + user in row 1, nav gets its own scrollable row below */
-  .topbar{
-    grid-template-columns:auto auto;
-    justify-content:space-between;
-    gap:10px; padding:8px 14px;
-  }
-  .mainnav{
-    grid-column:1 / -1;
-    order:3;
-    padding-bottom:6px;
-    margin:0 -14px; padding-left:14px; padding-right:14px;
-  }
-  .mainnav a{padding:8px 12px; font-size:14px}
-
   .wrap{margin:14px auto; padding:0 12px}
   .card{padding:14px 15px; margin-bottom:14px}
 
@@ -249,10 +197,6 @@ tr.hl{background:rgba(232,181,63,.08)}
 }
 
 @media(max-width:420px){
-  .brand img{height:30px}
-  .brand-text{display:none}
-  .brand-mark{font-size:18px}
-  .brand-sub{letter-spacing:2px}
   .statusgrid{grid-template-columns:1fr}
 }
 
@@ -266,7 +210,6 @@ pre.box{background:#0a0c10; border:1px solid var(--line); border-radius:8px; pad
 .watchlink:hover { color: var(--brand); }
 
 /* ================= responsive: wide screens and phones ================= */
-.navtoggle{display:none}
 .grid > *, .feedcols > *, .twocol > *{min-width:0}
 td, th{overflow-wrap:break-word}
 td.mono, th, .stat .v .mono{overflow-wrap:normal}
@@ -275,6 +218,8 @@ td.mono, th, .stat .v .mono{overflow-wrap:normal}
 /* PC: use the width */
 @media(min-width:1500px){
   .wrap, .foot{max-width:1480px}
+}
+@media(min-width:1740px){
   /* pages of independent cards: two columns, each card stays whole */
   body.flow main.wrap{column-count:2; column-gap:18px}
   body.flow main.wrap > *{break-inside:avoid}
@@ -282,26 +227,11 @@ td.mono, th, .stat .v .mono{overflow-wrap:normal}
   body.flow main.wrap > .flash{display:block; column-span:all}
 }
 @media(min-width:2200px){
-  .wrap, .foot{max-width:1800px}
+  .wrap, .foot{max-width:1720px}
 }
 
 /* phone */
 @media(max-width:720px){
-  .topbar{grid-template-columns:auto 1fr auto; gap:10px}
-  .navtoggle{
-    display:inline-flex; align-items:center; gap:8px; justify-self:start;
-    background:var(--panel-2); color:var(--ink); border:1px solid var(--line-2);
-    padding:9px 12px; font:700 14px/1 var(--sans); border-radius:8px; min-height:40px;
-  }
-  body.navopen .navtoggle{border-color:var(--brand)}
-  .mainnav{display:none}
-  body.navopen .mainnav{
-    display:grid; grid-template-columns:repeat(3,1fr); gap:6px;
-    grid-column:1 / -1; order:3; margin:0; padding:4px 0 10px; overflow:visible;
-  }
-  body.navopen .mainnav a{text-align:center; padding:12px 6px; font-size:14px;
-    background:var(--panel-2); border:1px solid var(--line); border-radius:8px}
-  body.navopen .mainnav a.active{background:var(--brand); border-color:var(--brand); color:#fff}
 
   /* no zoom-in on focus (iOS zooms inputs under 16 px); bigger touch targets */
   input, select, textarea{font-size:16px}
@@ -330,20 +260,8 @@ td.mono, th, .stat .v .mono{overflow-wrap:normal}
 }
 @media(max-width:340px){
   .statusgrid{grid-template-columns:1fr}
-  body.navopen .mainnav{grid-template-columns:1fr 1fr}
 }
 
-/* camera switcher (several cameras): own column on a PC, own row on a phone */
-.topbar:has(.camform){grid-template-columns:auto 1fr auto auto}
-.camform{display:flex; align-items:center; gap:6px}
-.camlabel{font:600 9px/1 var(--mono); letter-spacing:1.5px; text-transform:uppercase; color:var(--dim)}
-.camform select{padding:5px 8px; font:600 13px var(--sans); border-color:var(--brand-dim); max-width:180px}
-@media(max-width:720px){
-  .topbar:has(.camform){grid-template-columns:auto 1fr auto}
-  .camform{grid-column:1 / -1; order:4; padding-bottom:4px}
-  .camlabel{display:block}
-  .camform select{flex:1; max-width:none; font-size:16px; padding:8px 10px; min-height:40px}
-}
 
 /* Settings -> Cameras */
 .camlist{display:grid; gap:8px; margin:12px 0}
@@ -356,12 +274,173 @@ td.mono, th, .stat .v .mono{overflow-wrap:normal}
   .camrow input:not([type=checkbox]), .camadd input{width:100%}
   .camrow .btnrow, .camrow form{width:100%}
 }
-/* nav + camera switcher on one bar: tighter nav earlier */
-@media(max-width:1800px) and (min-width:721px){
-  .topbar:has(.camform) .mainnav a{padding:7px 8px; font-size:12.5px}
-  .topbar:has(.camform) .uname{display:none}
+
+/* ================= shell: sidebar + page bar ================= */
+:root{--side:244px; --side-mini:68px; --bar:62px}
+.shell{display:flex; min-height:100vh}
+.maincol{flex:1; min-width:0; display:flex; flex-direction:column}
+.maincol > .wrap{width:100%}
+.ico{flex:0 0 auto; display:block}
+
+.side{
+  width:var(--side); flex:0 0 var(--side); z-index:30;
+  background:
+    radial-gradient(420px 220px at -20% -5%, rgba(227,38,28,.16), transparent 70%),
+    linear-gradient(180deg,#121722,#0e1219 60%,#0c0f15);
+  border-right:1px solid var(--line);
+  transition:width .18s ease, flex-basis .18s ease;
 }
-@media(max-width:1300px) and (min-width:721px){
-  .topbar:has(.camform) .camlabel{display:none}
-  .topbar:has(.camform) .camform select{max-width:120px}
+.sideinner{position:sticky; top:0; height:100vh; height:100dvh; display:flex; flex-direction:column}
+.sidehead{display:flex; align-items:center; justify-content:space-between; padding:16px 16px 12px; min-height:var(--bar)}
+.sidelogo{border:0; display:block}
+.sidelogo img{height:34px; width:auto; display:block}
+.sidelogo .logo-mini{display:none; width:34px; height:34px; border-radius:9px}
+.side .sideclose{display:none}
+
+.navlabel{font:700 9.5px/1 var(--mono); letter-spacing:2.2px; text-transform:uppercase; color:#5d6676;
+  padding:14px 14px 6px}
+.sidenav{flex:1; overflow-y:auto; padding:0 10px 10px; scrollbar-width:thin; scrollbar-color:var(--line-2) transparent}
+.navgroup + .navgroup{margin-top:2px}
+.sidenav a, .camitem{
+  position:relative; display:flex; align-items:center; gap:11px;
+  padding:8px 10px; margin:1px 0; border-radius:8px; border:0;
+  color:#a9b1be; font:600 13.5px/1.2 var(--sans); white-space:nowrap;
+  transition:background .12s, color .12s;
 }
+.sidenav a .ico{color:#6f7888; transition:color .12s}
+.sidenav a:hover, .camitem:hover{background:rgba(255,255,255,.04); color:var(--ink); text-decoration:none}
+.sidenav a:hover .ico{color:var(--ink)}
+.sidenav a.active{
+  color:#fff; background:linear-gradient(90deg, rgba(227,38,28,.26), rgba(227,38,28,.06));
+  box-shadow:inset 0 0 0 1px rgba(227,38,28,.28);
+}
+.sidenav a.active .ico{color:#ff6a5f; filter:drop-shadow(0 0 6px rgba(255,74,61,.55))}
+.sidenav a.active::before{content:""; position:absolute; left:-10px; top:7px; bottom:7px; width:3px;
+  border-radius:0 3px 3px 0; background:var(--brand); box-shadow:0 0 10px var(--brand)}
+
+/* cameras in the menu */
+.camlist-side{padding:0 10px 4px; border-bottom:1px solid var(--line); margin-bottom:4px}
+.camitem{padding:7px 10px}
+.camitem.active{background:var(--panel-2); color:#fff; box-shadow:inset 0 0 0 1px var(--line-2)}
+.camitem.off{opacity:.55}
+.camname{flex:1; overflow:hidden; text-overflow:ellipsis}
+.camitem .camno{font:600 10px/1 var(--mono); color:#5d6676; border:1px solid var(--line-2); border-radius:4px; padding:2px 5px}
+.camdot{width:8px; height:8px; border-radius:50%; background:var(--line-2); flex:0 0 auto; margin:0 3px 0 4px}
+.camdot.s-live{background:var(--live); box-shadow:0 0 8px var(--live); animation:pulse 1.6s infinite}
+.camdot.s-et{background:var(--ok); box-shadow:0 0 6px rgba(75,207,122,.6)}
+.camdot.s-down{background:transparent; box-shadow:inset 0 0 0 1.5px var(--live)}
+
+/* user + collapse */
+.sidefoot{border-top:1px solid var(--line); padding:10px}
+.who{display:flex; align-items:center; gap:10px; padding:6px 4px}
+.avatar{width:32px; height:32px; border-radius:9px; flex:0 0 auto; display:grid; place-items:center;
+  font:800 14px/1 var(--sans); color:#fff; background:linear-gradient(135deg,var(--brand),#7d1510)}
+.whotext{flex:1; min-width:0; display:flex; flex-direction:column; gap:4px}
+.uname{font:600 13px/1 var(--sans); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.urole{font:600 9px/1 var(--mono); text-transform:uppercase; letter-spacing:1.4px; color:var(--dim)}
+.logoutform{margin:0}
+.iconbtn{display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  background:transparent; color:var(--dim); border:1px solid transparent; border-radius:8px;
+  padding:7px; min-height:0; cursor:pointer; font:600 13px/1 var(--sans)}
+.iconbtn:hover{color:var(--ink); background:rgba(255,255,255,.05); filter:none; text-decoration:none}
+.logout:hover{color:var(--live)}
+.collapse{display:flex; align-items:center; gap:9px; width:100%; margin-top:4px; padding:7px 8px;
+  background:none; border:0; color:#5d6676; font:600 12px/1 var(--sans); border-radius:7px}
+.collapse:hover{color:var(--ink); background:rgba(255,255,255,.04); filter:none}
+
+/* page bar */
+.pagebar{
+  position:sticky; top:0; z-index:20; min-height:var(--bar);
+  display:flex; align-items:center; gap:14px; padding:10px 28px;
+  background:rgba(13,15,18,.78); backdrop-filter:blur(10px) saturate(1.2); -webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.pagetitle{display:flex; align-items:center; gap:12px; min-width:0; flex:1}
+.pageicon{width:36px; height:36px; border-radius:10px; display:grid; place-items:center; flex:0 0 auto;
+  color:#ff6a5f; background:rgba(227,38,28,.1); box-shadow:inset 0 0 0 1px rgba(227,38,28,.3)}
+.pagetitle h1{margin:0; font:750 19px/1.15 var(--sans); letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb{font:600 9.5px/1 var(--mono); letter-spacing:1.8px; text-transform:uppercase; color:var(--dim); margin-bottom:4px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb b{color:var(--ink); font-weight:700}
+.pagebar-right{display:flex; align-items:center; gap:10px}
+.airpill{display:inline-flex; align-items:center; gap:2px; padding:6px 12px; border-radius:20px;
+  font:700 10.5px/1 var(--mono); letter-spacing:1.6px; text-transform:uppercase; white-space:nowrap;
+  color:var(--dim); background:var(--panel); border:1px solid var(--line-2)}
+.airpill[hidden]{display:none}
+.airpill.s-live{color:var(--live); background:rgba(255,74,61,.12); border-color:rgba(255,74,61,.45); box-shadow:0 0 18px rgba(255,74,61,.15)}
+.airpill.s-et{color:var(--ok); border-color:rgba(75,207,122,.4)}
+.airpill.s-down{color:var(--warn); border-color:rgba(232,181,63,.4)}
+.watchbtn{border-color:var(--line-2); color:var(--ink); padding:7px 12px}
+.watchbtn:hover{border-color:var(--brand-dim)}
+.navtoggle{display:none}
+.scrim{display:none}
+
+.wrap{margin-top:24px}
+.card{box-shadow:0 1px 0 rgba(255,255,255,.025) inset, 0 8px 24px -16px rgba(0,0,0,.6)}
+
+/* PC: collapsed menu = icon rail */
+@media(min-width:721px){
+  .sidemini .side{width:var(--side-mini); flex-basis:var(--side-mini)}
+  .sidemini .side .sidenav a span, .sidemini .side .navlabel, .sidemini .side .whotext,
+  .sidemini .side .collapse span, .sidemini .side .camname{display:none}
+  .sidemini .side .sidenav a, .sidemini .side .camitem{justify-content:center; padding:9px 0}
+  .sidemini .side .navgroup + .navgroup{border-top:1px solid var(--line); margin-top:6px; padding-top:6px}
+  .sidemini .side .sidehead{justify-content:center; padding:14px 6px}
+  .sidemini .side .logo-full{display:none}
+  .sidemini .side .logo-mini{display:block}
+  .sidemini .side .camitem{position:relative}
+  .sidemini .side .camitem .camno{display:inline-block; font-size:11px; padding:3px 6px}
+  .sidemini .side .camitem .camdot{position:absolute; top:5px; right:12px; width:7px; height:7px}
+  .sidemini .side .sidenav a{padding:8px 0}
+  .sidemini .side .who{flex-direction:column}
+  .sidemini .side .collapse{justify-content:center}
+  .sidemini .side .collapse .ico{transform:rotate(180deg)}
+  .sidemini .side .camlist-side{padding-top:6px}
+  .sidemini .side .camdot{margin:0}
+}
+/* medium screens: icon rail by default */
+@media(min-width:721px) and (max-width:1100px){
+  :root:not(.sidefull) .side{width:var(--side-mini); flex-basis:var(--side-mini)}
+  :root:not(.sidefull) .side .sidenav a span, :root:not(.sidefull) .side .navlabel, :root:not(.sidefull) .side .whotext,
+  :root:not(.sidefull) .side .collapse, :root:not(.sidefull) .side .camname{display:none}
+  :root:not(.sidefull) .side .sidenav a, :root:not(.sidefull) .side .camitem{justify-content:center; padding:9px 0}
+  :root:not(.sidefull) .side .navgroup + .navgroup{border-top:1px solid var(--line); margin-top:6px; padding-top:6px}
+  :root:not(.sidefull) .side .sidehead{justify-content:center; padding:14px 6px}
+  :root:not(.sidefull) .side .logo-full{display:none}
+  :root:not(.sidefull) .side .logo-mini{display:block}
+  :root:not(.sidefull) .side .camitem{position:relative}
+  :root:not(.sidefull) .side .camitem .camno{display:inline-block; font-size:11px; padding:3px 6px}
+  :root:not(.sidefull) .side .camitem .camdot{position:absolute; top:5px; right:12px; width:7px; height:7px}
+  :root:not(.sidefull) .side .sidenav a{padding:8px 0}
+  :root:not(.sidefull) .side .who{flex-direction:column}
+  :root:not(.sidefull) .side .camdot{margin:0}
+  .pagebar{padding:10px 20px}
+}
+
+/* phone: menu slides in from the left */
+@media(max-width:720px){
+  .side{position:fixed; left:0; top:0; bottom:0; height:auto; width:min(300px,86vw);
+    transform:translateX(-102%); transition:transform .22s ease; box-shadow:20px 0 40px rgba(0,0,0,.5)}
+  body.navopen .side{transform:none}
+  .side .sideclose{display:inline-flex}
+  .scrim{display:block; position:fixed; inset:0; z-index:25; background:rgba(5,7,10,.6); backdrop-filter:blur(2px);
+    opacity:0; pointer-events:none; transition:opacity .2s}
+  body.navopen .scrim{opacity:1; pointer-events:auto}
+  body.navopen{overflow:hidden}
+  .navtoggle{display:inline-flex; border-color:var(--line-2); background:var(--panel); color:var(--ink); padding:9px; min-height:42px; min-width:42px}
+  .pagebar{padding:9px 12px; gap:10px}
+  .pageicon{display:none}
+  .pagetitle h1{font-size:17px}
+  .watchbtn span{display:none}
+  .watchbtn{padding:9px; min-height:42px}
+  .airpill{padding:6px 9px; font-size:9.5px; letter-spacing:1px}
+  .sidenav a, .camitem{padding:11px 12px; font-size:15px}
+  .wrap{margin-top:14px}
+  .collapse{display:none}
+}
+@media(max-width:380px){
+  .airpill .airtext{display:none}
+  .airpill{padding:8px}
+  .airpill .dot{margin:0}
+}
+@media(prefers-reduced-motion:reduce){ .side, .scrim{transition:none} .camdot.s-live{animation:none} }

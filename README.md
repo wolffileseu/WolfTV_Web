@@ -35,20 +35,26 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Backup** | admin | backup / restore of the panel database and the agent's settings in one zip; nightly backups (keep the last N); download, upload, restore — see [Backup and restore](#backup-and-restore) |
 | **Settings** | admin | users and roles, cameras, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
-**PC and phone** — wide screens (1500 px+) get a wider page, and the long
-pages (System, Settings, Chat, Rotation, Director) lay their cards out in two
-columns. On a phone the navigation is one button that shows the current page
-and opens all pages as a grid; label/value tables stack, data tables scroll
-sideways, inputs are 16 px (no zoom-in on iOS) and buttons are touch-sized.
-The watch page keeps the player at the top and lets the chat fill the rest of
-the screen.
+**Menu and layout** — the menu is a sidebar grouped by task: *Live*
+(Control, Preview, Feed, Players, Chat), *Show* (Director, Replay, Rotation,
+Events, Overlay), *Insights* (Stats, Log), *Admin* (System, Backup,
+Settings); with several cameras they are listed on top with a live dot each
+(red = on air, green = ET running, ring = agent offline). The page bar shows
+the page, its group and camera, an on-air badge of the current camera
+(refreshed every 15 s) and a link to the public watch page. *Collapse* turns
+the sidebar into an icon rail (remembered in the browser); screens of
+721-1100 px get the rail by default. Wide screens (1740 px+) lay the long
+pages (System, Settings, Chat, Rotation, Director) out in two columns. On a
+phone the menu slides in from the left (☰), label/value tables stack, data
+tables scroll sideways, inputs are 16 px (no zoom-in on iOS) and buttons are
+touch-sized. The watch page keeps the player at the top and lets the chat
+fill the rest of the screen.
 
 **Several cameras** — one panel can drive several agents (*Settings →
 Cameras*): another PC, another Docker container, another channel. Camera 1
 is the agent of *Agent URL / token* and *Twitch channel*; add more with
-their URL, token and (optional) Twitch channel. With more than one camera a
-switcher appears in the top bar: every page shows and drives the chosen
-camera (remembered per browser session; each open tab keeps the camera it
+their URL, token and (optional) Twitch channel. With more than one camera they are
+listed on top of the menu: every page shows and drives the chosen camera (remembered per browser session; each open tab keeps the camera it
 shows). Each camera has its own state, rotation pool, events, viewer vote,
 overlay layout, chat page settings, statistics and Twitch channel; users,
 configuration, chat bans, backups and updates are shared. Log lines of

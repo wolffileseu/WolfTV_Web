@@ -7,6 +7,38 @@ if (($_GET['ajax'] ?? '') === 'system') {
     json_out(agent_clean(agent('GET', '/system')));
 }
 
+/* on-air state of the current camera and every camera's dot (page bar, menu); every 15 s per open page */
+if (($_GET['ajax'] ?? '') === 'air') {
+    $one = function (int $timeout): array {
+        $r = agent('GET', '/status', null, $timeout);
+        if (agent_error($r)) {
+            return ['state' => 'down', 'label' => 'Agent offline'];
+        }
+        $t = is_array($r['telemetry'] ?? null) ? $r['telemetry'] : [];
+        $state = !empty($r['streaming']) ? 'live' : (!empty($r['et_running']) ? 'et' : 'off');
+        return ['state' => $state,
+                'label' => ['live' => 'On air', 'et' => 'ET running', 'off' => 'Off air'][$state],
+                'map' => (string) ($t['map'] ?? ''), 'server' => (string) ($r['server'] ?? '')];
+    };
+    session_write_close();      // no session lock while the agents answer
+    $out = ['cam' => cam_id(), 'cur' => $one(5), 'cams' => []];
+    if (cam_multi()) {
+        $keep = cam_id();
+        foreach (cam_list() as $c) {
+            if ($c['id'] === $keep) {
+                $out['cams'][$c['id']] = $out['cur']['state'];
+            } elseif (!$c['enabled']) {
+                $out['cams'][$c['id']] = 'disabled';
+            } else {
+                cam_set($c['id']);
+                $out['cams'][$c['id']] = $one(3)['state'];
+            }
+        }
+        cam_set($keep);
+    }
+    json_out($out);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     redirect('index.php');
 }

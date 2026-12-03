@@ -15,7 +15,7 @@
   window.fetch = (u, o) => f(typeof u === 'string' ? withCam(u) : u, o);
   document.addEventListener('submit', e => {
     const form = e.target;
-    if (form.classList?.contains('camform') || form.querySelector('input[name="cam"]')) return;
+    if (form.querySelector('input[name="cam"]')) return;
     const i = document.createElement('input');
     i.type = 'hidden'; i.name = 'cam'; i.value = cam;
     form.appendChild(i);
@@ -133,15 +133,44 @@ function fmtAgo(ts) {
   return Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm ago';
 }
 
-/* phone menu: the button opens / closes the page grid */
+/* menu: drawer on a phone, icon rail on demand on a PC */
 document.addEventListener('DOMContentLoaded', () => {
   const b = document.querySelector('.navtoggle');
-  if (!b) return;
-  b.addEventListener('click', () => {
-    const open = document.body.classList.toggle('navopen');
-    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const root = document.documentElement;
+  const close = () => { document.body.classList.remove('navopen'); b && b.setAttribute('aria-expanded', 'false'); };
+  if (b) {
+    b.addEventListener('click', () => {
+      const open = document.body.classList.toggle('navopen');
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  document.querySelector('.sideclose')?.addEventListener('click', close);
+  document.querySelector('.scrim')?.addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.querySelector('.side .collapse')?.addEventListener('click', () => {
+    const mini = root.classList.toggle('sidemini');
+    try { localStorage.setItem('wtv.side', mini ? 'mini' : 'full'); } catch (e) {}
   });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.body.classList.contains('navopen')) { document.body.classList.remove('navopen'); b.setAttribute('aria-expanded', 'false'); }
-  });
+  // keep the active menu entry in view (long menu, short screen)
+  document.querySelector('.sidenav a.active')?.scrollIntoView({block: 'nearest'});
+
+  // on-air pill + camera dots
+  const pill = document.getElementById('airpill');
+  if (!pill) return;
+  const cls = {live: 'live', et: 'on', off: 'off', down: 'off', disabled: 'off'};
+  const tick = async () => {
+    let d;
+    try { d = await getJSON('action.php?ajax=air'); } catch (e) { return; }
+    const c = d.cur || {};
+    pill.hidden = false;
+    pill.className = 'airpill s-' + (c.state || 'off');
+    pill.querySelector('.dot').className = 'dot ' + (cls[c.state] || 'off');
+    pill.querySelector('.airtext').textContent = c.label || '';
+    pill.title = [c.server, c.map].filter(Boolean).join(' · ');
+    for (const [id, st] of Object.entries(d.cams || {})) {
+      const el = document.querySelector('[data-camdot="' + id + '"]');
+      if (el) { el.className = 'camdot s-' + st; el.title = st; }
+    }
+  };
+  poll(tick, 15000);
 });

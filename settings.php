@@ -281,7 +281,7 @@ page_head('Settings');
 <div class="card" id="cameras">
   <h2>Cameras</h2>
   <p class="dim">Each camera is its own agent — another PC, another Docker container, another channel — with its own
-    rotation, events, overlay, chat, statistics and Twitch channel. The switcher at the top picks the camera every page
+    rotation, events, overlay, chat, statistics and Twitch channel. The camera list on top of the menu picks the camera every page
     shows and drives. Camera 1 is the agent of <i>Agent URL / token</i> and <i>Twitch channel</i> below.
     Public pages of camera N: <code>watch.php?cam=N</code>, overlay <code>overlay.php?…&amp;cam=N</code>.</p>
   <div class="camlist">

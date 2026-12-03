@@ -15,26 +15,76 @@ function asset(string $rel, string $prefix = ''): string
     return h($prefix . $rel . '?v=' . asset_ver($rel));
 }
 
+/** Menu: group => [label => [file, min-role, icon]]. */
+function nav_groups(): array
+{
+    return [
+        'Live' => [
+            'Control'  => ['index.php',    'viewer',   'control'],
+            'Preview'  => ['preview.php',  'viewer',   'preview'],
+            'Feed'     => ['feed.php',     'viewer',   'feed'],
+            'Players'  => ['players.php',  'viewer',   'players'],
+            'Chat'     => ['chat.php',     'operator', 'chat'],
+        ],
+        'Show' => [
+            'Director' => ['director.php', 'operator', 'director'],
+            'Replay'   => ['replay.php',   'operator', 'replay'],
+            'Rotation' => ['rotation.php', 'operator', 'rotation'],
+            'Events'   => ['events.php',   'operator', 'events'],
+            'Overlay'  => ['overlay-settings.php', 'operator', 'overlay'],
+        ],
+        'Insights' => [
+            'Stats'    => ['stats.php',    'viewer',   'stats'],
+            'Log'      => ['log.php',      'viewer',   'log'],
+        ],
+        'Admin' => [
+            'System'   => ['maintenance.php', 'admin', 'system'],
+            'Backup'   => ['backup.php',   'admin',    'backup'],
+            'Settings' => ['settings.php', 'admin',    'settings'],
+        ],
+    ];
+}
+
+/** Flat menu: label => [file, min-role] (older callers). */
 function nav_items(): array
 {
-    // label => [file, min-role]
-    return [
-        'Control'   => ['index.php',    'viewer'],
-        'Feed'      => ['feed.php',     'viewer'],
-        'Preview'   => ['preview.php',  'viewer'],
-        'Players'   => ['players.php',  'viewer'],
-        'Chat'      => ['chat.php',     'operator'],
-        'Replay'    => ['replay.php',   'operator'],
-        'Director'  => ['director.php', 'operator'],
-        'Rotation'  => ['rotation.php', 'operator'],
-        'Overlay'   => ['overlay-settings.php', 'operator'],
-        'Events'    => ['events.php',   'operator'],
-        'Stats'     => ['stats.php',    'viewer'],
-        'Log'       => ['log.php',      'viewer'],
-        'System'    => ['maintenance.php', 'admin'],
-        'Backup'    => ['backup.php',   'admin'],
-        'Settings'  => ['settings.php', 'admin'],
+    $out = [];
+    foreach (nav_groups() as $items) {
+        foreach ($items as $label => [$file, $role]) {
+            $out[$label] = [$file, $role];
+        }
+    }
+    return $out;
+}
+
+/** Inline line icon (24x24, stroke = currentColor). */
+function icon(string $name, int $size = 18): string
+{
+    static $p = [
+        'control'  => '<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
+        'preview'  => '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M10 8.5v4l3.5-2z"/>',
+        'feed'     => '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+        'players'  => '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14c2 .7 3 3 3 6"/>',
+        'chat'     => '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+        'director' => '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>',
+        'replay'   => '<path d="M4 4v5h5"/><path d="M4.6 15a8 8 0 1 0 1.8-8.3L4 9"/><path d="M11 9v4l3 2"/>',
+        'rotation' => '<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>',
+        'events'   => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/>',
+        'overlay'  => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+        'stats'    => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+        'log'      => '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7M9 8h3"/>',
+        'system'   => '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/>',
+        'backup'   => '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+        'settings' => '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+        'menu'     => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+        'close'    => '<path d="M6 6l12 12M18 6L6 18"/>',
+        'power'    => '<path d="M12 3v9"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/>',
+        'watch'    => '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+        'cam'      => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+        'collapse' => '<path d="M15 6l-6 6 6 6"/>',
     ];
+    return '<svg class="ico" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        . ($p[$name] ?? '') . '</svg>';
 }
 
 /** Security headers for every panel page. */
@@ -75,49 +125,71 @@ function page_head(string $title): void
     echo '<script src="' . asset('assets/panel.js') . '"></script>';
     // long pages of independent cards flow into two columns on a wide screen
     $flow = in_array($cur, ['maintenance.php', 'settings.php', 'chat.php', 'rotation.php', 'director.php'], true);
+    echo '<script>try{if(localStorage.getItem("wtv.side")==="mini")document.documentElement.classList.add("sidemini")}catch(e){}</script>';
     echo '</head><body class="p-' . h(basename($cur, '.php')) . ($flow ? ' flow' : '') . '">';
 
     if (PHP_SAPI !== 'cli' && current_user()) {
         $u = current_user();
-        echo '<header class="topbar"><div class="brand"><a href="index.php" title="WolfTV">'
-           . '<img src="' . asset('assets/img/badge.png') . '" alt="WolfTV" width="152" height="38"></a>';
-        echo '<div class="brand-text"><span class="brand-sub">broadcast control</span></div></div>';
-        $curLabel = 'Menu';
-        $links = '';
-        foreach (nav_items() as $label => [$file, $role]) {
-            if (!role_at_least($role)) {
-                continue;
+        $curLabel = $title;
+        $curGroup = '';
+        $curIcon = 'control';
+        $nav = '';
+        foreach (nav_groups() as $group => $items) {
+            $links = '';
+            foreach ($items as $label => [$file, $role, $ico]) {
+                if (!role_at_least($role)) {
+                    continue;
+                }
+                $on = $cur === $file;
+                if ($on) {
+                    [$curLabel, $curGroup, $curIcon] = [$label, $group, $ico];
+                }
+                $links .= '<a href="' . h($file) . '"' . ($on ? ' class="active" aria-current="page"' : '')
+                        . ' title="' . h($label) . '">' . icon($ico) . '<span>' . h($label) . '</span></a>';
             }
-            if ($cur === $file) {
-                $curLabel = $label;
+            if ($links !== '') {
+                $nav .= '<div class="navgroup"><div class="navlabel">' . h($group) . '</div>' . $links . '</div>';
             }
-            $active = $cur === $file ? ' class="active" aria-current="page"' : '';
-            $links .= '<a href="' . h($file) . '"' . $active . '>' . h($label) . '</a>';
         }
-        // phone: one button shows the current page and opens all pages as a grid
-        echo '<button type="button" class="navtoggle" aria-expanded="false" aria-controls="mainnav">'
-           . '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">'
-           . '<path d="M4 7h16M4 12h16M4 17h16"/></svg><span>' . h($curLabel) . '</span></button>';
-        echo '<nav class="mainnav" id="mainnav">' . $links . '</nav>';
+        echo '<div class="shell">';
+        echo '<aside class="side" id="side" aria-label="Menu"><div class="sideinner">';
+        echo '<div class="sidehead"><a class="sidelogo" href="index.php" title="WolfTV">'
+           . '<img class="logo-full" src="' . asset('assets/img/badge.png') . '" alt="WolfTV" width="152" height="38">'
+           . '<img class="logo-mini" src="' . asset('assets/img/icon-180.png') . '" alt="" width="34" height="34"></a>'
+           . '<button type="button" class="iconbtn sideclose" aria-label="Close menu">' . icon('close') . '</button></div>';
         if (cam_multi()) {
-            // camera switcher: every page shows and drives the chosen camera
-            echo '<form class="camform" method="get" action="' . h($cur) . '"><label class="camlabel" for="camsel">cam</label>'
-               . '<select id="camsel" name="cam" onchange="this.form.submit()" title="Camera">';
+            // cameras: every page shows and drives the chosen one; dots = live state (action.php?ajax=cams)
+            echo '<div class="camlist-side" role="list" aria-label="Cameras"><div class="navlabel">Cameras</div>';
             foreach (cam_list() as $c) {
-                echo '<option value="' . (int) $c['id'] . '"' . ($c['id'] === cam_id() ? ' selected' : '') . '>'
-                   . h($c['name']) . ($c['enabled'] ? '' : ' (off)') . '</option>';
+                $on = $c['id'] === cam_id();
+                echo '<a role="listitem" class="camitem' . ($on ? ' active' : '') . ($c['enabled'] ? '' : ' off') . '" href="?cam=' . (int) $c['id'] . '" data-cam="' . (int) $c['id'] . '">'
+                   . '<span class="camdot" data-camdot="' . (int) $c['id'] . '"></span><span class="camname">' . h($c['name']) . '</span>'
+                   . '<span class="camno">' . (int) $c['id'] . '</span></a>';
             }
-            echo '</select><noscript><button>go</button></noscript></form>';
+            echo '</div>';
         }
-        echo '<div class="userbox">';
-        echo '<span class="uname">' . h($u['username'])
-           . '</span><span class="urole">' . h($u['role']) . '</span>';
-        echo '<form class="logoutform" method="post" action="index.php">' . csrf_field()
+        echo '<nav class="sidenav" id="mainnav">' . $nav . '</nav>';
+        echo '<div class="sidefoot">'
+           . '<div class="who"><span class="avatar">' . h(mb_strtoupper(mb_substr($u['username'], 0, 1))) . '</span>'
+           . '<span class="whotext"><span class="uname">' . h($u['username']) . '</span><span class="urole">' . h($u['role']) . '</span></span>'
+           . '<form class="logoutform" method="post" action="index.php">' . csrf_field()
            . '<input type="hidden" name="do" value="logout">'
-           . '<button class="logout" type="submit" title="Sign out" aria-label="Sign out">'
-           . '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">'
-           . '<path d="M12 3v9"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button></form></div>';
-        echo '</header>';
+           . '<button class="iconbtn logout" type="submit" title="Sign out" aria-label="Sign out">' . icon('power', 17) . '</button></form></div>'
+           . '<button type="button" class="collapse" title="Collapse menu" aria-label="Collapse menu">' . icon('collapse', 16) . '<span>Collapse</span></button>'
+           . '</div>';
+        echo '</div></aside><div class="scrim" aria-hidden="true"></div>';
+
+        echo '<div class="maincol"><header class="pagebar">';
+        echo '<button type="button" class="iconbtn navtoggle" aria-expanded="false" aria-controls="side" aria-label="Menu">' . icon('menu', 20) . '</button>';
+        echo '<div class="pagetitle"><span class="pageicon">' . icon($curIcon, 20) . '</span><div>'
+           . ($curGroup !== '' ? '<div class="crumb">' . h($curGroup) . (cam_multi() ? ' · <b>' . h(cam()['name']) . '</b>' : '') . '</div>' : '')
+           . '<h1>' . h($curLabel) . '</h1></div></div>';
+        echo '<div class="pagebar-right">';
+        echo '<span class="airpill" id="airpill" hidden><span class="dot off"></span><span class="airtext">…</span></span>';
+        if (chat_web_settings()['page']) {
+            echo '<a class="iconbtn watchbtn" href="watch.php' . cam_param() . '" target="_blank" rel="noopener" title="Public watch page">' . icon('watch', 17) . '<span>Watch</span></a>';
+        }
+        echo '</div></header>';
     }
     echo '<main class="wrap">';
 
@@ -140,10 +212,14 @@ function page_head(string $title): void
 function page_foot(): void
 {
     echo '</main>';
+    $shell = PHP_SAPI !== 'cli' && current_user();
     echo '<footer class="foot"><span>WolfTV Panel ' . h(WOLFTV_PANEL_VERSION) . '</span>'
        . '<span class="dim">automated ET spectator broadcast</span>'
        . '<a class="powered" href="https://wolffiles.eu" target="_blank" rel="noopener">'
        . '<img src="' . asset('assets/img/powered.png') . '" alt="Powered by Wolffiles.eu" width="176" height="22"></a></footer>';
+    if ($shell) {
+        echo '</div></div>';   // .maincol, .shell
+    }
     echo '</body></html>';
 }
 
