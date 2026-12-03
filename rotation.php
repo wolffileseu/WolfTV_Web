@@ -44,6 +44,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         redirect('rotation.php');
     }
+    if (($_POST['do'] ?? '') === 'vote_save') {
+        $vs = ['on' => isset($_POST['vote_on']), 'minutes' => (int) ($_POST['minutes'] ?? 3), 'options' => (int) ($_POST['options'] ?? 3)];
+        setting_set('vote.cfg', json_encode($vs));
+        $vs = vote_settings();
+        activity(sprintf('viewer vote %s (%d min, %d choices) by %s', $vs['on'] ? 'ON' : 'OFF', $vs['minutes'], $vs['options'], actor()));
+        flash('ok', 'Vote settings saved.');
+        redirect('rotation.php#vote');
+    }
+    if (($_POST['do'] ?? '') === 'vote_now') {
+        // move the rotation timer so that the next rotation is due in N minutes:
+        // the next tick starts the vote, the one after the end switches
+        $st = state_get();
+        $vs = vote_settings();
+        if ($st['mode'] !== 'rotation') {
+            flash('warn', 'A vote needs rotation mode (now: ' . $st['mode'] . ').');
+        } elseif (!$vs['on']) {
+            flash('warn', 'Switch the viewer vote on first.');
+        } else {
+            $st['last_switch'] = time() + $vs['minutes'] * 60 + 30 - (int) cfg('automation.rotation_hours', 12) * 3600;
+            state_set($st);
+            activity('viewer vote brought forward by ' . actor());
+            flash('ok', 'The vote starts within a minute; the stream switches to the winner after ' . $vs['minutes'] . ' minutes.');
+        }
+        redirect('rotation.php#vote');
+    }
     if (($_POST['do'] ?? '') === 'add_current') {
         // convenience: append whatever is on air right now
         $st = state_get();
@@ -147,6 +172,56 @@ page_head('Rotation');
     <?= csrf_field() ?><input type="hidden" name="do" value="add_current">
     <button class="sec" type="submit">Add current server</button>
   </form>
+</div>
+
+<?php
+$vs  = vote_settings();
+$vst = agent('GET', '/vote', null, 6);
+$vOld = (int) ($vst['_code'] ?? 0) === 404;
+$vErr = $vOld ? null : agent_error($vst);
+$past = [];
+try {
+    $past = db()->query('SELECT started_at, total, winner_label, result FROM votes ORDER BY started_at DESC LIMIT 5')->fetchAll();
+} catch (Throwable $e) {
+}
+?>
+<div class="card" id="vote">
+  <h2>Viewer vote</h2>
+  <p class="dim">Before the rotation is due, the viewers choose the next server: the agent posts the choices in the
+     Twitch chat, viewers answer with <code>!vote 2</code> (or click on the public <a href="watch.php">watch page</a>),
+     and the stream switches to the winner. Choices: the fullest servers of the rotation pool, recently shown ones last.
+     A tie goes to the fuller server; no votes = the first choice. Needs the chat bridge with a Twitch channel
+     (<a href="chat.php">Chat</a>) and agent v1.9+.</p>
+  <form method="post" class="btnrow" style="flex-wrap:wrap;gap:14px">
+    <?= csrf_field() ?><input type="hidden" name="do" value="vote_save">
+    <label style="cursor:pointer"><input type="checkbox" name="vote_on" value="1"<?= $vs['on'] ? ' checked' : '' ?>> <b>Let the viewers vote</b></label>
+    <label class="dim">vote runs <input type="number" name="minutes" min="1" max="30" value="<?= (int) $vs['minutes'] ?>" style="width:64px"> min before the switch</label>
+    <label class="dim">choices <input type="number" name="options" min="2" max="6" value="<?= (int) $vs['options'] ?>" style="width:56px"></label>
+    <button type="submit">Save</button>
+  </form>
+  <form method="post" style="margin-top:10px">
+    <?= csrf_field() ?><input type="hidden" name="do" value="vote_now">
+    <button class="sec" type="submit"<?= $vs['on'] ? '' : ' disabled' ?>>Vote now</button>
+    <span class="dim" style="font-size:12px">starts a vote within a minute; the stream switches when it ends (instead of at the <?= (int) cfg('automation.rotation_hours', 12) ?>-hour mark)</span>
+  </form>
+  <?php if ($vOld): ?>
+    <p class="dim" style="margin-top:10px">The agent does not know votes yet — install agent v1.9.0 or newer (System).</p>
+  <?php elseif ($vErr): ?>
+    <p class="err" style="margin-top:10px"><?= h($vErr) ?></p>
+  <?php elseif (!empty($vst['id'])): ?>
+    <table style="margin-top:12px"><thead><tr><th>#</th><th><?= h((string) ($vst['title'] ?? '')) ?>
+      <?= !empty($vst['open']) ? '<span class="badge on">open · ' . h(fmt_duration((int) ($vst['ends_in_sec'] ?? 0))) . ' left</span>' : '<span class="badge">closed</span>' ?></th><th>Votes</th></tr></thead><tbody>
+    <?php foreach ((array) ($vst['options'] ?? []) as $o): $win = (int) ($vst['winner']['n'] ?? 0) === (int) $o['n']; ?>
+      <tr<?= $win ? ' class="hl"' : '' ?>><td class="mono"><?= (int) $o['n'] ?></td><td><?= h((string) $o['label']) ?> <span class="dim mono"><?= h((string) $o['key']) ?></span></td><td class="mono"><?= (int) $o['votes'] ?></td></tr>
+    <?php endforeach; ?>
+    </tbody></table>
+  <?php endif; ?>
+  <?php if ($past): ?>
+    <p class="dim" style="margin:12px 0 4px">Last votes</p>
+    <table><tbody><?php foreach ($past as $p): ?>
+      <tr><td class="mono dim"><?= h((string) $p['started_at']) ?></td><td><?= h((string) $p['winner_label']) ?></td><td class="mono"><?= (int) $p['total'] ?> votes</td><td class="dim"><?= h((string) $p['result']) ?></td></tr>
+    <?php endforeach; ?></tbody></table>
+  <?php endif; ?>
 </div>
 
 <div class="card">

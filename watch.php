@@ -40,6 +40,46 @@ if (($_GET['chat'] ?? '') === '1') {
     exit;
 }
 
+/* ---- viewer vote (next server) ---- */
+if (($_GET['vote'] ?? '') === '1') {
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    $v = cached('watch:vote', 2, function () {
+        $r = agent('GET', '/vote', null, 5);
+        return agent_error($r) ? ['open' => false] : $r;
+    });
+    $out = ['open' => !empty($v['open']), 'id' => (int) ($v['id'] ?? 0)];
+    if ($out['open'] || !empty($v['winner'])) {
+        $out['title'] = (string) ($v['title'] ?? '');
+        $out['total'] = (int) ($v['total'] ?? 0);
+        $out['ends_in_sec'] = (int) ($v['ends_in_sec'] ?? 0);
+        $out['options'] = array_map(fn($o) => ['n' => (int) $o['n'], 'label' => (string) $o['label'], 'votes' => (int) $o['votes']],
+            (array) ($v['options'] ?? []));
+        if (!empty($v['winner'])) {
+            $out['winner'] = (int) $v['winner']['n'];
+        }
+        $out['closed_ago'] = !$out['open'] ? time() - (int) ($v['ends'] ?? 0) : 0;
+    }
+    echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['vote'])) {
+    header('Content-Type: application/json');
+    if ($e = chat_form_token_error((string) ($_POST['t'] ?? ''))) {
+        echo json_encode(['ok' => false, 'msg' => $e]);
+        exit;
+    }
+    $ipId = chat_ip_id();
+    if (in_array($ipId, chat_bans()['ips'], true)) {
+        echo json_encode(['ok' => false, 'msg' => 'You cannot vote here.']);
+        exit;
+    }
+    $r = agent('POST', '/vote/cast', ['voter' => $ipId, 'n' => (int) $_POST['vote']], 5);
+    $err = agent_error($r);
+    echo json_encode(['ok' => !$err, 'msg' => $err ? ucfirst($err) . '.' : 'Thanks — your vote counts.']);
+    exit;
+}
+
 /* ---- send ---- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json');
@@ -90,6 +130,17 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
 #form .hint { font-size: 11px; color: var(--dim); min-height: 14px; }
 #form .hint.err { color: var(--live, #ff4a3d); }
 #form .off { font-size: 12px; color: var(--warn, #e5a83b); background: rgba(229,168,59,.08); border: 1px solid rgba(229,168,59,.35); border-radius: 6px; padding: 7px 9px; }
+#vote { border-bottom: 1px solid var(--line); padding: 10px 12px; font-size: 13px; }
+#vote .vt { font-weight: 700; display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+#vote .vt .left { margin-left: auto; font: 500 11px var(--mono, monospace); color: var(--dim); }
+#vote button.opt { display: block; width: 100%; text-align: left; position: relative; overflow: hidden; margin: 4px 0; padding: 6px 8px;
+  background: var(--bg, #0d0f12); border: 1px solid var(--line); color: var(--ink); border-radius: 6px; cursor: pointer; font-size: 12px; }
+#vote button.opt .bar { position: absolute; inset: 0 auto 0 0; background: rgba(255,74,61,.18); z-index: 0; transition: width .4s; }
+#vote button.opt span { position: relative; z-index: 1; }
+#vote button.opt .n { float: right; font-family: var(--mono, monospace); color: var(--dim); }
+#vote button.opt.mine { border-color: var(--live, #ff4a3d); }
+#vote button.opt.win { border-color: #3fb950; }
+#vote .vh { font-size: 11px; color: var(--dim); }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 @media (max-width: 900px) {
   .wgrid { grid-template-columns: 1fr; }
@@ -116,6 +167,7 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
     <?php endif; ?>
   </div>
   <aside class="wchat">
+    <div id="vote" hidden></div>
     <h2>Chat <span class="st" id="st">connecting…</span></h2>
     <div id="msgs"><div class="m empty">No messages yet.</div></div>
     <form id="form" autocomplete="off" hidden>
@@ -173,6 +225,33 @@ async function load() {
   if (r.max_len) textEl.maxLength = Math.min(200, r.max_len);
 }
 poll(load, 3000);
+
+/* viewer vote */
+const voteEl = document.getElementById('vote');
+let myVote = JSON.parse(localStorage.getItem('wtv-vote') || '{}');
+function fmtLeft(s) { return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + ' s'; }
+async function loadVote() {
+  let v;
+  try { v = await getJSON('watch.php?vote=1'); } catch (e) { return; }
+  if (!v.options || (!v.open && v.closed_ago > 300)) { voteEl.hidden = true; return; }
+  voteEl.hidden = false;
+  const total = Math.max(1, v.total);
+  const mine = myVote.id === v.id ? myVote.n : 0;
+  voteEl.innerHTML = '<div class="vt">🗳️ ' + esc(v.title) + '<span class="left">' + (v.open ? fmtLeft(v.ends_in_sec) + ' left' : 'vote over') + '</span></div>'
+    + v.options.map(o => '<button class="opt' + (o.n === mine ? ' mine' : '') + (o.n === v.winner ? ' win' : '') + '" data-n="' + o.n + '"' + (v.open ? '' : ' disabled') + '>'
+      + '<i class="bar" style="width:' + Math.round(o.votes / total * 100) + '%"></i><span>' + o.n + ') ' + esc(o.label) + '</span><span class="n">' + o.votes + '</span></button>').join('')
+    + '<div class="vh" id="vh">' + (v.open ? 'Click to vote — or type <b>!vote ' + v.options[0].n + '</b> in the Twitch chat. ' + v.total + ' votes so far.' : v.total + ' votes — the stream switches to the winner.') + '</div>';
+  voteEl.querySelectorAll('button.opt').forEach(b => b.addEventListener('click', () => castVote(v.id, +b.dataset.n)));
+}
+async function castVote(id, n) {
+  const fd = new FormData(); fd.append('vote', n); fd.append('t', TOKEN);
+  let r;
+  try { r = await (await fetch('watch.php', {method: 'POST', body: fd})).json(); } catch (e) { r = {ok: false, msg: 'network error'}; }
+  if (r.ok) { myVote = {id: id, n: n}; localStorage.setItem('wtv-vote', JSON.stringify(myVote)); }
+  await loadVote();
+  const vh = document.getElementById('vh'); if (vh) { vh.textContent = r.msg || ''; vh.style.color = r.ok ? '' : 'var(--live, #ff4a3d)'; }
+}
+poll(loadVote, 4000);
 
 form.addEventListener('submit', async e => {
   e.preventDefault();

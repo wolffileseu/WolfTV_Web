@@ -26,10 +26,23 @@ try {
 }
 if ((int) date('i') === 17) {
     chat_prune();   // web chat log older than 30 days, stale rate-limit stamps
+    if ((int) date('G') === 4) {
+        try {
+            stats_prune();
+        } catch (Throwable $e) {
+        }
+    }
 }
 
 $now = time();
 $st  = state_get();
+
+// statistics: one sample a minute, also while stopped (shows the off time)
+try {
+    stats_record($now);
+} catch (Throwable $e) {
+    error_log('wolftv stats: ' . $e->getMessage());
+}
 
 // stopped = automation fully paused (Control → Stop broadcast)
 if ($st['mode'] === 'stopped') {
@@ -80,6 +93,9 @@ if ($st['mode'] === 'manual') {
 
 // 4) rotation due?
 $due = (int)$st['last_switch'] + (int) cfg('automation.rotation_hours', 12) * 3600;
+if (vote_tick($st, $now, $due)) {   // viewers choose the next server (Rotation page)
+    exit(0);
+}
 if ($now >= $due) {
     rotate($st, 'rotation due');
     exit(0);

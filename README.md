@@ -23,19 +23,26 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Preview** | viewer | still of what is on air (OBS scene, or without OBS the agent's own picture with overlay; no stream delay), a live sound meter (dB, silence) + the embedded Twitch player |
 | **Players** | viewer | live roster; operators can point the camera at a player |
 | **Chat** | operator | merged chat of the game, the watch page and Twitch; say into the game; bridge + Twitch `!say` settings (admin); web message log with bans |
-| **Watch** (`watch.php`) | public | the Twitch stream next to the merged chat; visitors pick a name and write into the game |
+| **Watch** (`watch.php`) | public | the Twitch stream next to the merged chat; visitors pick a name and write into the game; during a viewer vote the choices with live counts — one click votes |
 | **Replay** | operator | switch scenes (live / replay / standby), air a highlight from a recorded demo |
 | **Director** | operator | auto-replay on/off, candidates, live tuning (fields come from the agent) |
-| **Rotation** | operator | optional whitelist the automatic rotation picks from; chat into the game on/off per server |
+| **Rotation** | operator | optional whitelist the automatic rotation picks from; **viewer vote** (on/off, how long, how many choices, *Vote now*, the open vote and the last results): before a rotation the viewers choose the next server with `!vote 2` in the Twitch chat or on the watch page; chat into the game on/off per server |
 | **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
 | **Events** | operator | schedule servers the broadcast joins around a time window |
+| **Stats** | viewer | 24 h / 7 / 30 / 90 days: air time, uptime, Twitch live time, average / peak viewers, hours watched, viewers per hour/day; servers and maps by air time (with their average viewers), players on camera, top fraggers, highlight makers, best moments, viewer votes; **Twitch clips** made automatically of big moments (settings for operators, links to watch / edit) |
 | **Log** | viewer | the agent's log, streamed and colour-coded |
 | **System** | admin | panel version and one-click panel update; **Stream target** (Twitch / YouTube / Kick / any RTMP(S) server + stream key; the key stays on the agent and is never shown again; without OBS the stream switches over live, with OBS it is written into OBS); **Stream quality** (resolution 480p–2160p, fps, bitrate, encoder auto/x264/NVENC/VA-API/QuickSync/AMF, GPU rendering, detected hardware, and without OBS the built-in text overlay / logo and what is on air — applied live by the agent); **Connect with Twitch** (client ID/secret + one-click login, applied live by the agent); agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
 | **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
 **Automation** — `tick.php` runs every minute from cron. Priority: active
 event → manual hold → rotation every N hours (skipping the last N servers).
-Only one tick runs at a time (a switch can take minutes).
+Only one tick runs at a time (a switch can take minutes). With the viewer
+vote on, the tick starts a vote N minutes before a rotation is due and
+switches to the winner (if it is still in the pool). Every tick also records
+one statistics sample (on air, Twitch live + viewers, server, map, players,
+followed player) plus the agent's new kills and highlights — tables
+`stats_samples`, `stats_kills`, `stats_highlights`, `votes` (schema v4, kept
+180 days, kills and votes 365).
 
 **Chat bridge** — needs agent 1.3+ and WolfTV client 1.4+. The client
 forwards the game chat to the agent, which keeps the merged chat (game,
@@ -67,7 +74,7 @@ anything said into the game (`423`). Needs agent 1.3.1+.
 - PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring`; `zip` for one-click panel updates (`gd` is not needed)
 - MySQL or MariaDB
 - A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
-  (v1.2+ for the System page, v1.3+ for the chat bridge, v1.3.2+ for *Connect with Twitch*, v1.5+ for *Stream quality*, v1.7+ for overlay / logo without OBS, v1.8+ for *Stream target*, the preview and sound meter without OBS; an agent with `obs_enabled: false` shows *ET only — no OBS*) reachable from the panel host
+  (v1.2+ for the System page, v1.3+ for the chat bridge, v1.3.2+ for *Connect with Twitch*, v1.5+ for *Stream quality*, v1.7+ for overlay / logo without OBS, v1.8+ for *Stream target*, the preview and sound meter without OBS, v1.9+ for clips, viewer votes and viewer counts; an agent with `obs_enabled: false` shows *ET only — no OBS*) reachable from the panel host
 
 ## Install
 

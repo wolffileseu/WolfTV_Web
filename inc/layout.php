@@ -29,6 +29,7 @@ function nav_items(): array
         'Rotation'  => ['rotation.php', 'operator'],
         'Overlay'   => ['overlay-settings.php', 'operator'],
         'Events'    => ['events.php',   'operator'],
+        'Stats'     => ['stats.php',    'viewer'],
         'Log'       => ['log.php',      'viewer'],
         'System'    => ['maintenance.php', 'admin'],
         'Settings'  => ['settings.php', 'admin'],

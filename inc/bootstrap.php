@@ -7,7 +7,7 @@
 declare(strict_types=1);
 
 define('WOLFTV_ROOT', dirname(__DIR__));
-define('WOLFTV_PANEL_VERSION', '1.6.0');
+define('WOLFTV_PANEL_VERSION', '1.7.0');
 
 // ---- config ------------------------------------------------------------
 $__cfgFile = WOLFTV_ROOT . '/config.php';
@@ -111,6 +111,7 @@ require __DIR__ . '/servers.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/update.php';
 require __DIR__ . '/chat.php';
+require __DIR__ . '/stats.php';
 
 // ---- time zone + schema migrations --------------------------------------
 if (!empty($GLOBALS['__CFG']['db'])) {

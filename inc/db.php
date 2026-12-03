@@ -113,6 +113,53 @@ function db_migrations(): array
                KEY `idx_ip` (`ip_id`)
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ],
+        // v4: statistics (one sample a minute, kills, highlights) and viewer votes
+        4 => [
+            "CREATE TABLE IF NOT EXISTS `stats_samples` (
+               `ts`          DATETIME     NOT NULL,
+               `on_air`      TINYINT(1)   NOT NULL DEFAULT 0,
+               `twitch_live` TINYINT(1)   NULL,
+               `viewers`     INT UNSIGNED NULL,
+               `server_addr` VARCHAR(120) NOT NULL DEFAULT '',
+               `hostname`    VARCHAR(160) NOT NULL DEFAULT '',
+               `map`         VARCHAR(64)  NOT NULL DEFAULT '',
+               `players`     SMALLINT UNSIGNED NULL,
+               `following`   VARCHAR(64)  NOT NULL DEFAULT '',
+               PRIMARY KEY (`ts`)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `stats_kills` (
+               `day`    DATE         NOT NULL,
+               `player` VARCHAR(64)  NOT NULL,
+               `kills`  INT UNSIGNED NOT NULL DEFAULT 0,
+               PRIMARY KEY (`day`, `player`)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `stats_highlights` (
+               `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+               `at`          DATETIME     NOT NULL,
+               `recv`        BIGINT       NOT NULL,
+               `kind`        VARCHAR(24)  NOT NULL,
+               `player`      VARCHAR(64)  NOT NULL DEFAULT '',
+               `score`       SMALLINT     NOT NULL DEFAULT 0,
+               `label`       VARCHAR(160) NOT NULL DEFAULT '',
+               `map`         VARCHAR(64)  NOT NULL DEFAULT '',
+               `server_addr` VARCHAR(120) NOT NULL DEFAULT '',
+               PRIMARY KEY (`id`),
+               UNIQUE KEY `uq_hl` (`recv`, `kind`, `player`),
+               KEY `idx_at` (`at`)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `votes` (
+               `id`           BIGINT       NOT NULL,
+               `started_at`   DATETIME     NOT NULL,
+               `title`        VARCHAR(120) NOT NULL DEFAULT '',
+               `options`      TEXT         NULL,
+               `total`        INT UNSIGNED NOT NULL DEFAULT 0,
+               `winner_label` VARCHAR(160) NOT NULL DEFAULT '',
+               `winner_addr`  VARCHAR(120) NOT NULL DEFAULT '',
+               `result`       VARCHAR(64)  NOT NULL DEFAULT '',
+               PRIMARY KEY (`id`),
+               KEY `idx_started` (`started_at`)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
     ];
 }
 
