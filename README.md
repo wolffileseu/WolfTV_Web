@@ -66,7 +66,7 @@ anything said into the game (`423`). Needs agent 1.3.1+.
 - PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring`; `zip` for one-click panel updates (`gd` is not needed)
 - MySQL or MariaDB
 - A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
-  (v1.2+ for the System page, v1.3+ for the chat bridge, v1.3.2+ for *Connect with Twitch*) reachable from the panel host
+  (v1.2+ for the System page, v1.3+ for the chat bridge, v1.3.2+ for *Connect with Twitch*; an agent with `obs_enabled: false` shows *ET only — no OBS*) reachable from the panel host
 
 ## Install
 

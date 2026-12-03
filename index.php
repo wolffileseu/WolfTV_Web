@@ -21,6 +21,8 @@ if ($agentDown) {
     echo '<span class="onair idle"><span class="dot off"></span>Agent offline</span>';
 } elseif ($streaming) {
     echo '<span class="onair live"><span class="dot live"></span>On air</span>';
+} elseif (($status['obs_enabled'] ?? true) === false && !empty($status['et_running'])) {
+    echo '<span class="onair idle" title="obs_enabled is false in the agent config: ET runs, nothing is streamed"><span class="dot on"></span>ET only — no OBS</span>';
 } else {
     echo '<span class="onair idle"><span class="dot off"></span>Off air</span>';
 }
@@ -61,7 +63,11 @@ if ($agentDown) {
     $cell = function ($k, $v) { echo '<div class="stat"><div class="k">' . h($k) . '</div><div class="v">' . $v . '</div></div>'; };
     $et = !empty($status['et_running']);
     $cell('ET client',  $dot($et) . ($et ? (!empty($status['adopted']) ? 'running (adopted)' : 'running') : 'stopped'));
-    $cell('OBS',        $dot(!empty($status['obs_up'])) . (!empty($status['obs_up']) ? 'up' : 'down'));
+    if (($status['obs_enabled'] ?? true) === false) {
+        $cell('OBS',    '<span class="dim" title="obs_enabled false in the agent config">disabled</span>');
+    } else {
+        $cell('OBS',    $dot(!empty($status['obs_up'])) . (!empty($status['obs_up']) ? 'up' : 'down'));
+    }
     $cell('Pipeline',   $dot(!empty($status['pipeline'])) . (!empty($status['pipeline']) ? 'linked' : 'none'));
     $cell('Watchdog',   $dot(!empty($status['watchdog'])) . (!empty($status['watchdog']) ? 'armed' : 'off'));
     $cell('Map',        '<span class="mono">' . h((string)($t['map'] ?? '-')) . '</span>');
