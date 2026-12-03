@@ -9,44 +9,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // normalise: strip blanks, keep one address per line
         $lines = preg_split('/\r?\n/', (string) ($_POST['whitelist'] ?? ''));
         $clean = [];
+        $bad   = [];
         foreach ($lines as $l) {
             $l = trim($l);
-            if ($l !== '') {
-                $clean[] = $l;
+            if ($l === '') {
+                continue;
             }
+            if ($l[0] !== '#' && !valid_addr($l)) {
+                $bad[] = $l;
+                $l = '# invalid: ' . $l;     // keep it visible, but out of the pool
+            }
+            $clean[] = $l;
         }
-        setting_set('rotation.whitelist', implode("\n", $clean));
+        setting_set('rotation.whitelist', implode("\n", array_values(array_unique($clean))));
         setting_set('rotation.whitelist_on', isset($_POST['on']) ? '1' : '0');
-        activity('rotation whitelist updated (' . count($clean) . ' servers, ' .
+        $n = count(whitelist_addrs());
+        activity('rotation whitelist updated by ' . actor() . " ($n servers, " .
                  (isset($_POST['on']) ? 'on' : 'off') . ')');
-        header('Location: rotation.php?saved=1');
-        exit;
+        flash($bad ? 'warn' : 'ok', $bad
+            ? 'Saved. Not valid ip:port, commented out: ' . implode(', ', $bad)
+            : "Saved — $n servers on the whitelist.");
+        if (isset($_POST['on']) && $n === 0) {
+            flash('warn', 'The whitelist is on but empty: the rotation has nothing to pick from.');
+        }
+        redirect('rotation.php');
     }
     if (($_POST['do'] ?? '') === 'add_current') {
         // convenience: append whatever is on air right now
         $st = state_get();
-        $addr = $st['server_addr'] ?? '';
-        if ($addr) {
-            $cur = whitelist_addrs();
-            if (!in_array($addr, $cur, true)) {
-                $cur[] = $addr;
-                setting_set('rotation.whitelist', implode("\n", $cur));
-                activity('rotation whitelist += ' . $addr);
-            }
+        $addr = (string) ($st['server_addr'] ?? '');
+        if ($addr === '') {
+            flash('warn', 'Nothing is on air right now.');
+        } elseif (in_array($addr, whitelist_addrs(), true)) {
+            flash('ok', "$addr is already on the whitelist.");
+        } else {
+            // append to the raw text so comments survive
+            $raw = rtrim((string) setting_get('rotation.whitelist', ''));
+            setting_set('rotation.whitelist', ltrim($raw . "\n" . $addr));
+            activity('rotation whitelist += ' . $addr . ' by ' . actor());
+            flash('ok', "$addr added to the whitelist.");
         }
-        header('Location: rotation.php');
-        exit;
+        redirect('rotation.php');
     }
 }
 
 $on   = whitelist_enabled();
 $list = whitelist_addrs();
+$raw  = (string) setting_get('rotation.whitelist', '');
 
 // annotate each whitelisted addr with its live tracker row, if any
 $live = [];
 foreach (fetch_servers() as $s) {
     $live[$s['addr']] = $s;
 }
+$trackerErr = servers_error();
 
 page_head('Rotation');
 ?>
@@ -58,10 +74,6 @@ page_head('Rotation');
      A listed server is still skipped while it's empty or offline. When
      disabled, rotation uses every populated public server the tracker sees.</p>
 
-  <?php if (isset($_GET['saved'])): ?>
-    <p class="dim" style="color:var(--ok)">Saved.</p>
-  <?php endif; ?>
-
   <form method="post">
     <?= csrf_field() ?><input type="hidden" name="do" value="save">
     <label class="btnrow" style="margin-bottom:12px;cursor:pointer">
@@ -72,10 +84,8 @@ page_head('Rotation');
       One <span class="mono">ip:port</span> per line. Lines starting with
       <span class="mono">#</span> are ignored.
     </p>
-    <textarea name="whitelist" spellcheck="false"
-      style="width:100%;max-width:560px;height:220px;background:#0d1118;color:var(--fg);
-             border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace;font-size:13px"
-    ><?= h(implode("\n", $list)) ?></textarea>
+    <textarea name="whitelist" spellcheck="false" style="max-width:560px;height:220px"
+    ><?= h($raw) ?></textarea>
     <div class="btnrow" style="margin-top:12px"><button type="submit">Save</button></div>
   </form>
 </div>
@@ -92,14 +102,17 @@ page_head('Rotation');
       <?php foreach ($list as $addr):
           $s = $live[$addr] ?? null; ?>
         <tr>
-          <td><?php if ($s): ?><?= et_color($s['name'] ?? '') ?><?php else: ?><span class="dim">—</span><?php endif; ?></td>
+          <td><?php if ($s): ?><?= server_name_html($s) ?><?php else: ?><span class="dim">—</span><?php endif; ?></td>
           <td class="mono"><?= h($addr) ?></td>
-          <td class="mono dim"><?= $s ? h($s['map'] ?? '') : '' ?></td>
+          <td class="mono dim"><?= $s ? h((string)($s['current_map'] ?? '')) : '' ?></td>
           <td class="mono"><?= $s ? (int)($s['current_players'] ?? 0) . '/' . (int)($s['max_players'] ?? 0) : '' ?></td>
           <td><?php
-              if (!$s) { echo '<span class="dim">not seen</span>'; }
+              $minP = (int) cfg('automation.min_players', 1);
+              if (!$s) { echo '<span class="dim">' . ($trackerErr ? 'tracker unavailable' : 'not seen') . '</span>'; }
               elseif (empty($s['is_online'])) { echo '<span class="dim">offline</span>'; }
-              else { echo '<span class="badge on">online</span>'; }
+              elseif (!empty($s['needs_password'])) { echo '<span class="badge warn">password</span>'; }
+              elseif ((int)($s['current_players'] ?? 0) < $minP) { echo '<span class="badge">too empty</span>'; }
+              else { echo '<span class="badge on">in pool</span>'; }
           ?></td>
         </tr>
       <?php endforeach; ?>

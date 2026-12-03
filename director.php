@@ -24,8 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     csrf_check();
     unset($raw['csrf']);
+    // only flat scalar fields: the agent owns the schema, nested values are read-only here
+    $raw = array_filter($raw, fn($v) => is_scalar($v));
+    if (!$raw) {
+        json_out(['error' => 'nothing to save'], 400);
+    }
     $res = agent('POST', '/director/config', $raw);
-    activity('director config: ' . implode(', ', array_keys($raw)));
+    if (!agent_error($res)) {
+        activity('director config by ' . actor() . ': ' . implode(', ', array_keys($raw)));
+    }
     json_out(agent_clean($res));
 }
 
@@ -65,83 +72,56 @@ page_head('Director');
 </div>
 
 <script>
-const CSRF = <?= json_encode(csrf_token()) ?>;
-const esc = s => (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const label = k => k.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
 let CFG = {};
 
-function etColor(s){
-  if(!s) return '';
-  const c={'0':'#6b6b6b','1':'#e0685a','2':'#4bcf7a','3':'#e8b53f','4':'#4a9fd5',
-           '5':'#4ad5d5','6':'#b98cff','7':'#e8e6dd','8':'#e08a3c','9':'#9c987f'};
-  // Parse the RAW string: only ^0-^9 is a colour code, everything else is
-  // literal text and is escaped as it is emitted. Escaping first would make
-  // the parser walk over "&lt;" one character at a time.
-  let out='', cur=c['7'], buf='';
-  const flush = () => { if(buf){ out+='<span style="color:'+cur+'">'+esc(buf)+'</span>'; buf=''; } };
-  for(let i=0;i<s.length;i++){
-    if(s[i]==='^' && i+1<s.length && s[i+1]>='0' && s[i+1]<='9'){
-      flush(); cur=c[s[i+1]]; i++;
-    } else {
-      buf+=s[i];
-    }
-  }
-  flush();
-  return out;
-}
-
 /* the agent owns the field names — render whatever it reports */
 function renderConfig(cfg){
-  CFG = cfg || {};
   const el = document.getElementById('cfgform');
-  const keys = Object.keys(CFG).filter(k => typeof CFG[k] !== 'object');
+  if (!cfg || cfg.error) {
+    CFG = {};
+    el.innerHTML = '<p class="dim">Director API not available'+(cfg && cfg.error ? ': '+esc(cfg.error) : '')+'.</p>';
+    return;
+  }
+  CFG = cfg;
+  const keys = Object.keys(CFG).filter(k => CFG[k] === null || typeof CFG[k] !== 'object');
   if(!keys.length){ el.innerHTML = '<p class="dim">Director API not available yet.</p>'; return; }
-  let html = '<table><tbody>';
+  let html = '<table class="kv"><tbody>';
   keys.forEach(k => {
     const v = CFG[k];
     let input;
     if (typeof v === 'boolean') {
       input = '<input type="checkbox" data-k="'+esc(k)+'" data-t="bool"'+(v?' checked':'')+'>';
     } else if (typeof v === 'number') {
-      const step = Number.isInteger(v) ? '1' : '0.05';
+      const step = Number.isInteger(v) ? '1' : 'any';
       input = '<input class="mono" style="width:120px" type="number" step="'+step+
-              '" data-k="'+esc(k)+'" data-t="num" value="'+v+'">';
+              '" data-k="'+esc(k)+'" data-t="num" value="'+esc(v)+'">';
     } else {
       input = '<input class="mono" style="width:100%;max-width:420px" type="text" data-k="'+
               esc(k)+'" data-t="str" value="'+esc(v)+'">';
     }
-    html += '<tr><th style="width:230px">'+esc(label(k))+'</th><td>'+input+'</td></tr>';
+    html += '<tr><th>'+esc(label(k))+'</th><td>'+input+'</td></tr>';
   });
   el.innerHTML = html + '</tbody></table>';
 }
 
-async function loadConfig(){
-  try { renderConfig(await (await fetch('director.php?ajax=config')).json()); }
-  catch(e){ document.getElementById('cfgform').innerHTML =
-            '<p class="dim">Director API not available yet — the agent needs /director/config.</p>'; }
-}
-
-async function save(fields){
-  const r = await fetch('director.php', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body: JSON.stringify(Object.assign({csrf:CSRF}, fields))
-  });
-  const text = await r.text();
-  try { return JSON.parse(text); }
-  catch(e){ return {error: 'HTTP ' + r.status + ': ' + text.slice(0,120)}; }
-}
+async function loadConfig(){ renderConfig(await getJSON('director.php?ajax=config')); }
 
 document.getElementById('save').addEventListener('click', async () => {
   const out = {};
+  let bad = '';
   document.querySelectorAll('#cfgform [data-k]').forEach(i => {
     const k = i.dataset.k;
-    if (i.dataset.t === 'bool')      out[k] = i.checked;
-    else if (i.dataset.t === 'num')  out[k] = parseFloat(i.value);
-    else                             out[k] = i.value;
+    let v;
+    if (i.dataset.t === 'bool')     v = i.checked;
+    else if (i.dataset.t === 'num') { v = parseFloat(i.value); if (!isFinite(v)) { bad = k; return; } }
+    else                            v = i.value;
+    if (v !== CFG[k]) out[k] = v;           // send only what changed
   });
-  const res = await save(out);
   const s = document.getElementById('saved');
+  if (bad) { s.textContent = 'not a number: ' + label(bad); return; }
+  if (!Object.keys(out).length) { s.textContent = 'nothing changed'; setTimeout(() => s.textContent = '', 3000); return; }
+  const res = await postJSON('director.php', out);
   s.textContent = res && res.error ? ('failed: ' + res.error) : 'saved';
   setTimeout(() => s.textContent = '', 4000);
   loadConfig();
@@ -154,56 +134,46 @@ function autoKey(){
 document.getElementById('toggle').addEventListener('click', async () => {
   const k = autoKey();
   if(!k){ alert('No auto-replay switch reported by the agent.'); return; }
-  const res = await save({[k]: !CFG[k]});
+  const res = await postJSON('director.php', {[k]: !CFG[k]});
   if (res && res.error) { alert('Toggle failed — ' + res.error); return; }
   await loadConfig();
   refresh();
 });
 
-function fmtAgo(ts){
-  if(!ts) return '—';
-  const s = Math.max(0, Math.floor(Date.now()/1000 - ts));
-  return s < 60 ? s+'s ago' : Math.floor(s/60)+'m '+(s%60)+'s ago';
-}
-
 async function refresh(){
-  try{
-    const d = await (await fetch('director.php?ajax=status')).json();
+  const d = await getJSON('director.php?ajax=status');
+  const st = document.getElementById('autostate');
+  if (d.error) { st.textContent = 'unavailable'; st.className = 'badge err'; return; }
 
-    const on = Object.keys(d).some(k => /auto/.test(k) && d[k] === true);
-    const st = document.getElementById('autostate');
-    st.textContent = on ? 'auto on' : 'auto off';
-    st.className = 'badge' + (on ? ' on' : '');
+  const on = Object.keys(d).some(k => /auto/.test(k) && d[k] === true);
+  st.textContent = on ? 'auto on' : 'auto off';
+  st.className = 'badge' + (on ? ' on' : '');
 
-    const q = d.quiet_for_sec;
-    document.getElementById('quiet').textContent =
-      (q == null ? '' : 'quiet for ' + Math.floor(q) + 's') +
-      (d.last_replay_at ? ' · last replay ' + fmtAgo(d.last_replay_at) : '');
+  const q = d.quiet_for_sec;
+  document.getElementById('quiet').textContent =
+    (q == null ? '' : 'quiet for ' + Math.floor(q) + 's') +
+    (d.last_replay_at ? ' · last replay ' + fmtAgo(d.last_replay_at) : '');
 
-    const p = d.prepared;
-    document.getElementById('prepared').innerHTML = (p && (p.file || p.path))
-      ? 'Prepared and holding: <span class="mono">'+esc(p.path || p.file)+'</span>'+
-        (p.label ? ' — '+etColor(p.label) : '')
-      : '<span class="dim">nothing prepared</span>';
+  const p = d.prepared;
+  document.getElementById('prepared').innerHTML = (p && (p.file || p.path))
+    ? 'Prepared and holding: <span class="mono">'+esc(p.path || p.file)+'</span>'+
+      (p.label ? ' — '+etColor(p.label) : '')
+    : '<span class="dim">nothing prepared</span>';
 
-    const cands = d.candidates || [];
-    document.getElementById('cands').innerHTML = cands.length
-      ? '<table><thead><tr><th>Type</th><th>Player</th><th>Score</th><th>Camera</th></tr></thead><tbody>'+
-        cands.map(c =>
-          '<tr><td class="mono">'+esc(c.kind||'')+'</td>'+
-          '<td>'+etColor(c.player||c.label||'')+'</td>'+
-          '<td class="mono">'+esc(c.score!=null?c.score:'')+'</td>'+
-          '<td class="dim">'+etColor(c.followed||'')+'</td></tr>').join('')+
-        '</tbody></table>'
-      : '<p class="dim">No replayable highlights right now.</p>';
-  }catch(e){
-    document.getElementById('autostate').textContent = 'unavailable';
-  }
-  setTimeout(refresh, 3000);
+  const cands = d.candidates || [];
+  document.getElementById('cands').innerHTML = cands.length
+    ? '<table><thead><tr><th>Type</th><th>Player</th><th>Score</th><th>Camera</th></tr></thead><tbody>'+
+      cands.map(c =>
+        '<tr><td class="mono">'+esc(c.kind||'')+'</td>'+
+        '<td>'+etColor(c.player||c.label||'')+'</td>'+
+        '<td class="mono">'+esc(c.score!=null?c.score:'')+'</td>'+
+        '<td class="dim">'+etColor(c.followed||'')+'</td></tr>').join('')+
+      '</tbody></table>'
+    : '<p class="dim">No replayable highlights right now.</p>';
 }
 
 loadConfig();
-refresh();
+poll(refresh, 3000);
 </script>
 <?php
 page_foot();

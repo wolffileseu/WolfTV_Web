@@ -4,12 +4,13 @@ config.php
 # runtime data
 data/*
 !data/.gitkeep
+!data/.htaccess
+
+# original upload archive
+*.zip
 
 # editor / os
 *.swp
 .DS_Store
 .idea/
 .vscode/
-
-# original upload archive
-*.zip

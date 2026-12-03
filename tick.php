@@ -5,68 +5,86 @@
  *
  * Priority: active event > manual hold > N-hour rotation.
  */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('cli only');
+}
+
 require __DIR__ . '/inc/bootstrap.php';
 
-if (PHP_SAPI !== 'cli') {
-    exit('cli only');
+// One tick at a time: a /start or /switch can take minutes, longer than the
+// cron interval, and two overlapping ticks would switch twice.
+$lock = fopen(cache_dir() . '/tick.lock', 'c');
+if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+    exit(0);
 }
 
 $now = time();
 $st  = state_get();
 
 // stopped = automation fully paused (Control → Stop broadcast)
-if (($st['mode'] ?? '') === 'stopped') {
-    exit;
+if ($st['mode'] === 'stopped') {
+    exit(0);
+}
+
+/** Switch to a rotation server, or log why not. */
+function rotate(array $st, string $why): void
+{
+    $s = pick_rotation_server($st);
+    if (!$s) {
+        // retried every minute: log it at most every 30 minutes
+        if (time() - (int) setting_get('tick.pool_warned', '0') >= 1800) {
+            $err = servers_error();
+            activity("tick: $why, but the rotation pool is empty" . ($err ? " ($err)" : ''), 'warn');
+            setting_set('tick.pool_warned', (string) time());
+        }
+        return;
+    }
+    activity("tick: $why -> rotation " . $s['addr']);
+    do_switch($s['addr'], isset($s['id']) ? (int)$s['id'] : null, 'rotation');
 }
 
 // 1) event active?
 $ev = event_active($now);
 if ($ev) {
-    if ($st['event_id'] !== $ev['id'] || $st['server_addr'] !== $ev['addr']) {
+    $evId = (int) $ev['id'];
+    if ($st['mode'] !== 'event' || (int)$st['event_id'] !== $evId || $st['server_addr'] !== $ev['addr']) {
         activity('tick: event "' . $ev['title'] . '" -> ' . $ev['addr']);
-        do_switch($ev['addr'], $ev['server_id'] ? (int)$ev['server_id'] : null, 'event', $ev['id']);
+        do_switch($ev['addr'], $ev['server_id'] ? (int)$ev['server_id'] : null, 'event', $evId);
     }
-    exit;
+    exit(0);
 }
 
 // 2) event just ended? -> back to rotation immediately
 if ($st['mode'] === 'event') {
-    $s = pick_rotation_server($st);
-    if ($s) {
-        activity('tick: event over -> rotation ' . $s['addr']);
-        do_switch($s['addr'], (int)$s['id'], 'rotation');
-    }
-    exit;
+    rotate($st, 'event over');
+    exit(0);
 }
 
 // 3) manual hold expired?
 if ($st['mode'] === 'manual') {
-    if ($now < (int)$st['hold_until']) {
-        exit;
+    if ($now >= (int)$st['hold_until']) {
+        rotate($st, 'manual hold expired');
     }
-    $s = pick_rotation_server($st);
-    if ($s) {
-        activity('tick: manual hold expired -> rotation ' . $s['addr']);
-        do_switch($s['addr'], (int)$s['id'], 'rotation');
-    }
-    exit;
+    exit(0);
 }
 
 // 4) rotation due?
 $due = (int)$st['last_switch'] + (int) cfg('automation.rotation_hours', 12) * 3600;
 if ($now >= $due) {
-    $s = pick_rotation_server($st);
-    if ($s) {
-        activity('tick: rotation -> ' . $s['addr']);
-        do_switch($s['addr'], (int)$s['id'], 'rotation');
-    } else {
-        activity('tick: rotation due but pool empty', 'warn');
-    }
-    exit;
+    rotate($st, 'rotation due');
+    exit(0);
 }
 
-// 5) idle — just probe the agent so we log outages
+// 5) idle — just probe the agent so we log outages (once per outage, not every minute)
 $status = agent('GET', '/status');
+$wasDown = setting_get('tick.agent_down', '0') === '1';
 if (isset($status['_error'])) {
-    activity('tick: agent unreachable: ' . $status['_error'], 'warn');
+    if (!$wasDown) {
+        activity('tick: agent unreachable: ' . $status['_error'], 'warn');
+        setting_set('tick.agent_down', '1');
+    }
+} elseif ($wasDown) {
+    activity('tick: agent reachable again');
+    setting_set('tick.agent_down', '0');
 }

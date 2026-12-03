@@ -23,6 +23,10 @@ function db(): PDO
             PDO::ATTR_EMULATE_PREPARES   => false,
         ]);
     } catch (PDOException $e) {
+        if (PHP_SAPI === 'cli') {
+            fwrite(STDERR, 'Database connection failed: ' . $e->getMessage() . PHP_EOL);
+            exit(1);
+        }
         http_response_code(500);
         exit('Database connection failed. Check config.php / run the installer.');
     }
@@ -70,6 +74,62 @@ function db_insert(string $table, array $row): string
     );
     q($sql, $row);
     return db()->lastInsertId();
+}
+
+/**
+ * Schema migrations, applied automatically on the first request after an
+ * update (the install/ folder is deleted after setup, so it can't do this).
+ * Each step must be idempotent. Index = schema version it brings you to.
+ * When adding one: also add it to install/schema.sql and bump the
+ * schema_version the installer records (install/index.php).
+ */
+function db_migrations(): array
+{
+    return [
+        // v1: the original schema (install/schema.sql)
+        1 => [],
+        // v2: login throttling
+        2 => [
+            "CREATE TABLE IF NOT EXISTS `login_attempts` (
+               `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+               `ip`           VARCHAR(45)  NOT NULL,
+               `username`     VARCHAR(64)  NOT NULL,
+               `attempted_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               PRIMARY KEY (`id`),
+               KEY `idx_ip_time` (`ip`, `attempted_at`)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
+    ];
+}
+
+function db_schema_latest(): int
+{
+    return max(array_keys(db_migrations()));
+}
+
+/** Bring the schema up to date. Cheap when nothing is pending (one SELECT). */
+function db_migrate(): void
+{
+    try {
+        $cur = (int) (qv("SELECT v FROM settings WHERE k = 'schema_version'") ?? 1);
+    } catch (Throwable $e) {
+        return;   // no schema at all yet -- that's the installer's job
+    }
+    $latest = db_schema_latest();
+    if ($cur >= $latest) {
+        return;
+    }
+    foreach (db_migrations() as $ver => $stmts) {
+        if ($ver <= $cur) {
+            continue;
+        }
+        foreach ($stmts as $sql) {
+            db()->exec($sql);
+        }
+        q("INSERT INTO settings (k, v) VALUES ('schema_version', ?)
+           ON DUPLICATE KEY UPDATE v = VALUES(v)", [(string) $ver]);
+        activity("database migrated to schema v$ver");
+    }
 }
 
 /** Check whether the schema is present (used by installer + bootstrap). */

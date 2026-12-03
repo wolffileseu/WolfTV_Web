@@ -6,9 +6,9 @@ require_role('operator');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $b = $_POST;
-    $accent = trim((string) ($b['accent'] ?? '#e0982c'));
+    $accent = trim((string) ($b['accent'] ?? '#e3261c'));
     if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
-        $accent = '#e0982c';
+        $accent = '#e3261c';
     }
     setting_set('overlay.pos_x',        (string) max(0, (int) ($b['pos_x'] ?? 24)));
     setting_set('overlay.pos_y',        (string) max(0, (int) ($b['pos_y'] ?? 24)));
@@ -22,23 +22,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('overlay.token',        trim((string) ($b['token'] ?? '')));
     setting_set('overlay.scale',        (string) max(50, min(200, (int) ($b['scale'] ?? 100))));
     setting_set('overlay.opacity',      (string) max(20, min(100, (int) ($b['opacity'] ?? 86))));
-    setting_set('overlay.logo_url',     trim((string) ($b['logo_url'] ?? '')));
-    setting_set('overlay.footer_text',  trim((string) ($b['footer_text'] ?? 'Wolffiles.eu ∑ 24/7 ET broadcast')));
+    $logo = trim((string) ($b['logo_url'] ?? ''));
+    if ($logo !== '' && !preg_match('#^(https?://|/|assets/)#i', $logo)) {
+        $logo = '';   // only web URLs; no javascript:/data: tricks in the OBS source
+        flash('warn', 'Logo URL must start with http(s):// ‚Äî ignored.');
+    }
+    setting_set('overlay.logo_url',     $logo);
+    setting_set('overlay.logo_mode',    in_array($b['logo_mode'] ?? '', ['badge', 'text', 'image'], true) ? $b['logo_mode'] : 'badge');
+    setting_set('overlay.footer_text',  trim((string) ($b['footer_text'] ?? 'Wolffiles.eu ¬∑ 24/7 ET broadcast')));
     setting_set('overlay.refresh_sec',  (string) max(3, min(120, (int) ($b['refresh_sec'] ?? 10))));
     setting_set('overlay.cycle',        isset($b['cycle']) ? '1' : '0');
     setting_set('overlay.cycle_every',  (string) max(30, min(3600, (int) ($b['cycle_every'] ?? 300))));
     setting_set('overlay.cycle_show',   (string) max(5, min(120, (int) ($b['cycle_show'] ?? 20))));
     setting_set('overlay.show_motw',    isset($b['show_motw']) ? '1' : '0');
     setting_set('overlay.motw_map',     trim((string) ($b['motw_map'] ?? '')));
-    activity('overlay settings updated');
-    header('Location: overlay-settings.php?saved=1');
-    exit;
+    activity('overlay settings updated by ' . actor());
+    flash('ok', 'Overlay saved ‚Äî OBS picks it up on its next refresh.');
+    redirect('overlay-settings.php');
 }
 
 $oc  = overlay_config();
-$tok = (string) cfg('overlay.token', '');
+$tok = overlay_token();
 // build the OBS URL from the panel's own host
-$scheme = (($_SERVER['HTTPS'] ?? '') === 'on') ? 'https' : 'http';
+$scheme = is_https() ? 'https' : 'http';
 $dir    = rtrim(dirname($_SERVER['PHP_SELF']), '/');
 $overlayUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? '') . $dir . '/overlay.php'
             . ($tok !== '' ? '?token=' . rawurlencode($tok) : '');
@@ -48,14 +54,13 @@ page_head('Overlay');
 <div class="card">
   <h2>Overlay settings</h2>
   <p class="dim">The overlay is a browser source in OBS. Set it up once in OBS,
-     then tune position, colour and which parts show here ó changes apply on the
+     then tune position, colour and which parts show here ‚Äî changes apply on the
      next overlay refresh (~10 s), no OBS restart.</p>
-  <?php if (isset($_GET['saved'])): ?><p class="dim" style="color:var(--ok)">Saved.</p><?php endif; ?>
 
   <div class="btnrow" style="margin-bottom:16px">
     <input class="mono" style="flex:1;min-width:0" id="url" readonly value="<?= h($overlayUrl) ?>">
     <button class="sec" type="button" onclick="navigator.clipboard.writeText(document.getElementById('url').value)">Copy URL</button>
-    <a class="sec" href="<?= h($overlayUrl) ?>" target="_blank" style="text-decoration:none">Open</a>
+    <a class="btn sec" href="<?= h($overlayUrl) ?>" target="_blank" rel="noopener">Open</a>
   </div>
 
   <form method="post">
@@ -80,12 +85,17 @@ page_head('Overlay');
         <label style="display:block;margin:4px 0"><input type="checkbox" name="show_stats"   <?= $oc['show_stats']?'checked':'' ?>> Online statistics line</label>
       </td></tr>
       <tr><th>Size <span class="dim">(%)</span></th>
-        <td><input class="mono" type="number" name="scale" min="50" max="200" value="<?= (int)$oc['scale'] ?>" style="width:100px"> <span class="dim">50ñ200</span></td></tr>
+        <td><input class="mono" type="number" name="scale" min="50" max="200" value="<?= (int)$oc['scale'] ?>" style="width:100px"> <span class="dim">50‚Äì200</span></td></tr>
       <tr><th>Background opacity <span class="dim">(%)</span></th>
         <td><input class="mono" type="number" name="opacity" min="20" max="100" value="<?= (int)$oc['opacity'] ?>" style="width:100px"></td></tr>
-      <tr><th>Logo image URL <span class="dim">(optional)</span></th>
-        <td><input class="mono" type="text" name="logo_url" value="<?= h($oc['logo_url']) ?>" style="width:100%;max-width:420px" placeholder="blank = WOLFTV text">
-            <div class="dim" style="font-size:11px;margin-top:3px">Replaces the WOLFTV block. ~34px tall works best.</div></td></tr>
+      <tr><th>Logo</th><td>
+        <label style="margin-right:16px"><input type="radio" name="logo_mode" value="badge" <?= $oc['logo_mode']==='badge'?'checked':'' ?>> WolfTV badge</label>
+        <label style="margin-right:16px"><input type="radio" name="logo_mode" value="text" <?= $oc['logo_mode']==='text'?'checked':'' ?>> WOLFTV text</label>
+        <label><input type="radio" name="logo_mode" value="image" <?= $oc['logo_mode']==='image'?'checked':'' ?>> Custom image</label>
+      </td></tr>
+      <tr><th>Custom logo URL <span class="dim">(optional)</span></th>
+        <td><input class="mono" type="text" name="logo_url" value="<?= h($oc['logo_url']) ?>" style="width:100%;max-width:420px" placeholder="https://‚Ä¶/logo.png">
+            <div class="dim" style="font-size:11px;margin-top:3px">Used with ‚ÄúCustom image‚Äù. ~34px tall works best.</div></td></tr>
       <tr><th>Footer text</th>
         <td><input class="mono" type="text" name="footer_text" value="<?= h($oc['footer_text']) ?>" style="width:100%;max-width:420px"></td></tr>
       <tr><th>Data refresh <span class="dim">(sec)</span></th>
@@ -103,7 +113,7 @@ page_head('Overlay');
       </td></tr>
       <tr><th>Access token <span class="dim">(optional)</span></th>
         <td><input class="mono" type="text" name="token" value="<?= h($tok) ?>" style="width:100%;max-width:360px" placeholder="blank = no token">
-            <div class="dim" style="font-size:11px;margin-top:3px">If set, the overlay URL must include <span class="mono">?token=Ö</span> ó keeps it from being guessable.</div></td></tr>
+            <div class="dim" style="font-size:11px;margin-top:3px">If set, the overlay URL must include <span class="mono">?token=‚Ä¶</span> ‚Äî keeps it from being guessable.</div></td></tr>
     </tbody></table>
     <div class="btnrow" style="margin-top:12px"><button type="submit">Save</button></div>
   </form>
@@ -118,7 +128,7 @@ page_head('Overlay');
        border-radius:10px;position:relative;width:640px;max-width:100%;aspect-ratio:16/9;overflow:hidden">
     <iframe src="<?= h($overlayUrl) ?>" style="border:0;position:absolute;top:0;left:0;width:1920px;height:1080px;transform:scale(0.3333);transform-origin:top left" title="overlay preview"></iframe>
   </div>
-  <p class="dim" style="font-size:11px;margin-top:6px">Full 1920◊1080 frame at 1/3 scale ó the bar shows wherever you anchored it.</p>
+  <p class="dim" style="font-size:11px;margin-top:6px">Full 1920√ó1080 frame at 1/3 scale ‚Äî the bar shows wherever you anchored it.</p>
 </div>
 <?php
 page_foot();

@@ -2,6 +2,11 @@
 /** WolfTV Panel — authentication & users (DB-backed, roles). */
 declare(strict_types=1);
 
+const ROLES = ['viewer', 'operator', 'admin'];
+const PASSWORD_MIN = 8;
+const LOGIN_MAX_FAILS = 5;        // per IP ...
+const LOGIN_WINDOW_MIN = 15;      // ... within this many minutes
+
 function current_user(): ?array
 {
     if (empty($_SESSION['uid'])) {
@@ -9,7 +14,7 @@ function current_user(): ?array
     }
     static $u = null;
     if ($u === null) {
-        $u = q1('SELECT id, username, role FROM users WHERE id = ?', [$_SESSION['uid']]);
+        $u = q1('SELECT id, username, role FROM users WHERE id = ?', [$_SESSION['uid']]) ?? false;
     }
     return $u ?: null;
 }
@@ -22,20 +27,59 @@ function user_role(): string
 /** Role hierarchy: admin > operator > viewer. */
 function role_at_least(string $needed): bool
 {
-    $rank = ['viewer' => 0, 'operator' => 1, 'admin' => 2];
-    return ($rank[user_role()] ?? -1) >= ($rank[$needed] ?? 99);
+    if (PHP_SAPI === 'cli') {
+        return true;
+    }
+    $rank = array_flip(ROLES);
+    return isset($rank[user_role()], $rank[$needed]) && $rank[user_role()] >= $rank[$needed];
+}
+
+function client_ip(): string
+{
+    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? '?'), 0, 45);
+}
+
+/** Minutes until this IP may try again, 0 if not throttled. */
+function login_blocked_for(): int
+{
+    try {
+        $row = q1('SELECT COUNT(*) AS n, MIN(attempted_at) AS first FROM login_attempts
+                   WHERE ip = ? AND attempted_at > NOW() - INTERVAL ' . LOGIN_WINDOW_MIN . ' MINUTE',
+                  [client_ip()]);
+    } catch (Throwable $e) {
+        return 0;   // table missing: never lock people out over it
+    }
+    if (!$row || (int) $row['n'] < LOGIN_MAX_FAILS) {
+        return 0;
+    }
+    $until = strtotime((string) $row['first']) + LOGIN_WINDOW_MIN * 60;
+    return max(1, (int) ceil(($until - time()) / 60));
 }
 
 function attempt_login(string $user, string $pass): bool
 {
     $row = q1('SELECT id, password_hash FROM users WHERE username = ?', [$user]);
     if (!$row || !password_verify($pass, $row['password_hash'])) {
+        try {
+            q('INSERT INTO login_attempts (ip, username) VALUES (?, ?)', [client_ip(), mb_substr($user, 0, 64)]);
+            q('DELETE FROM login_attempts WHERE attempted_at < NOW() - INTERVAL 1 DAY');
+        } catch (Throwable $e) {
+        }
+        activity('login failed: ' . mb_substr($user, 0, 64) . ' from ' . client_ip(), 'warn');
         return false;
+    }
+    if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
+        q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $row['id']]);
+    }
+    try {
+        q('DELETE FROM login_attempts WHERE ip = ?', [client_ip()]);
+    } catch (Throwable $e) {
     }
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$row['id'];
+    unset($_SESSION['csrf']);
     q('UPDATE users SET last_login = NOW() WHERE id = ?', [$row['id']]);
-    activity('login: ' . $user);
+    activity('login: ' . $user . ' from ' . client_ip());
     return true;
 }
 
@@ -54,7 +98,7 @@ function create_user(string $user, string $pass, string $role = 'operator'): voi
     db_insert('users', [
         'username'      => $user,
         'password_hash' => password_hash($pass, PASSWORD_DEFAULT),
-        'role'          => $role,
+        'role'          => in_array($role, ROLES, true) ? $role : 'operator',
     ]);
 }
 
@@ -66,26 +110,44 @@ function require_login(): void
     }
     // handle login POST
     if (($_POST['do'] ?? '') === 'login') {
-        if (attempt_login((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''))) {
-            header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
-            exit;
+        $wait = login_blocked_for();
+        if ($wait > 0) {
+            $GLOBALS['login_error'] = "Too many failed sign-ins. Try again in $wait min.";
+        } elseif (!csrf_valid(isset($_POST['csrf']) ? (string)$_POST['csrf'] : null)) {
+            $GLOBALS['login_error'] = 'Your session expired. Please sign in again.';
+        } elseif (attempt_login(trim((string)($_POST['username'] ?? '')), (string)($_POST['password'] ?? ''))) {
+            redirect(strtok((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), '?') ?: 'index.php');
+        } else {
+            $GLOBALS['login_error'] = 'Invalid username or password.';
         }
-        $GLOBALS['login_error'] = 'Invalid username or password.';
     }
-    if (($_GET['do'] ?? '') === 'logout') {
-        logout();
-        header('Location: index.php');
-        exit;
+    if (($_POST['do'] ?? '') === 'logout') {
+        if (csrf_valid(isset($_POST['csrf']) ? (string)$_POST['csrf'] : null)) {
+            logout();
+        }
+        redirect('index.php');
     }
     if (!current_user()) {
+        if (($_GET['ajax'] ?? $_POST['ajax'] ?? $_GET['data'] ?? '') !== '' || is_json_request()) {
+            json_out(['error' => 'not signed in'], 401);
+        }
         render_login($GLOBALS['login_error'] ?? null);
         exit;
     }
 }
 
+/** True for fetch() calls that post JSON. */
+function is_json_request(): bool
+{
+    return stripos((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== false;
+}
+
 function require_role(string $role): void
 {
     if (!role_at_least($role)) {
+        if (($_GET['ajax'] ?? $_POST['ajax'] ?? '') !== '' || is_json_request()) {
+            json_out(['error' => "requires the $role role"], 403);
+        }
         http_response_code(403);
         page_head('Forbidden');
         echo '<div class="card"><h2>Forbidden</h2><p class="dim">This action requires the '

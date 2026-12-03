@@ -1,6 +1,7 @@
 /* WolfTV Panel — broadcast control aesthetic.
-   Palette: signal-black field, phosphor amber (ET's own text color),
-   on-air red used ONLY for live/error states, cool slate for structure. */
+   Palette follows the WolfTV brand (logo/badge in assets/img, same artwork as
+   the client): signal-black field, WolfTV red as the accent, bone-white ink,
+   cool slate for structure. Phosphor amber stays for ET's own highlights. */
 
 :root{
   --bg:        #0d0f12;
@@ -8,11 +9,13 @@
   --panel-2:   #1a1f2a;
   --line:      #232a36;
   --line-2:    #2e3644;
-  --ink:       #e8e6dd;
+  --ink:       #ece5d6;   /* brand bone-white */
   --dim:       #8b93a1;
-  --amber:     #e8b53f;   /* phosphor / primary */
-  --amber-dim: #a9842f;
-  --live:      #e5484d;   /* on-air only */
+  --brand:     #e3261c;   /* WolfTV red: primary accent */
+  --brand-dim: #a01c15;
+  --amber:     #e8b53f;   /* phosphor: ET highlights only */
+  --live:      #ff4a3d;   /* on-air / errors */
+  --warn:      #e8b53f;
   --ok:        #4bcf7a;
   --axis:      #e0685a;
   --allies:    #4a9fd5;
@@ -28,11 +31,12 @@ body{
   margin:0; background:var(--bg); color:var(--ink);
   font:15px/1.55 var(--sans);
   background-image:
-    radial-gradient(1200px 400px at 80% -10%, rgba(232,181,63,.06), transparent),
+    radial-gradient(1200px 400px at 80% -10%, rgba(227,38,28,.07), transparent),
     linear-gradient(transparent 95%, rgba(255,255,255,.015) 95%);
   background-size:auto, 100% 3px;
 }
-a{color:var(--amber); text-decoration:none}
+a{color:var(--ink); text-decoration:none; border-bottom:1px solid rgba(227,38,28,.5)}
+nav a,a.logout,a.btn,.brand a{border-bottom:0}
 a:hover{text-decoration:underline}
 
 /* ---------- top bar ---------- */
@@ -45,7 +49,9 @@ a:hover{text-decoration:underline}
   border-bottom:1px solid var(--line-2);
   position:sticky; top:0; z-index:10;
 }
-.brand{display:flex; flex-direction:column; line-height:1; gap:3px}
+.brand{display:flex; align-items:center; gap:10px; line-height:1}
+.brand img{height:38px; width:auto; display:block}
+.brand-text{display:flex; flex-direction:column; gap:3px}
 .brand-mark{font:700 20px/1 var(--mono); letter-spacing:1px}
 .brand-tv{color:var(--live)}
 .brand-sub{font:500 9px/1 var(--mono); letter-spacing:3px; text-transform:uppercase; color:var(--dim)}
@@ -56,25 +62,38 @@ a:hover{text-decoration:underline}
 .mainnav::-webkit-scrollbar{display:none}
 .mainnav a{white-space:nowrap; flex:0 0 auto}
 .mainnav a{
-  padding:7px 13px; border-radius:7px; color:var(--dim);
+  padding:7px 11px; border-radius:7px; color:var(--dim);
   font:600 13px/1 var(--sans); letter-spacing:.2px;
 }
 .mainnav a:hover{color:var(--ink); background:var(--panel); text-decoration:none}
-.mainnav a.active{color:var(--bg); background:var(--amber)}
+.mainnav a.active{color:#fff; background:var(--brand)}
 .userbox{display:flex; align-items:center; gap:8px}
 .uname{font:600 13px/1 var(--sans)}
 .urole{font:600 9px/1 var(--mono); text-transform:uppercase; letter-spacing:1px;
-  color:var(--amber); border:1px solid var(--amber-dim); padding:3px 6px; border-radius:5px}
-.logout{color:var(--dim); font-size:18px; padding:2px 6px}
-.logout:hover{color:var(--live); text-decoration:none}
+  color:var(--brand); border:1px solid var(--brand-dim); padding:3px 6px; border-radius:5px}
+.logoutform{margin:0}
+.logout{background:none; border:0; color:var(--dim); padding:4px 6px; cursor:pointer; display:flex}
+.logout:hover{color:var(--live); filter:none}
+
+@media(max-width:1500px){ .brand-text{display:none} }
+@media(max-width:1280px){ .mainnav a{padding:7px 8px; font-size:12.5px} .uname{display:none} }
 
 /* ---------- layout ---------- */
 .wrap{max-width:1180px; margin:22px auto; padding:0 18px}
 .foot{max-width:1180px; margin:30px auto 40px; padding:14px 18px 0;
-  border-top:1px solid var(--line); display:flex; gap:14px;
+  border-top:1px solid var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap;
   font:500 12px/1 var(--mono); color:var(--dim)}
+.foot .powered{margin-left:auto; border:0}
+.foot .powered img{height:22px; width:auto; display:block; opacity:.85}
+.foot .powered:hover img{opacity:1}
 .dim{color:var(--dim)}
-.ok{color:var(--ok)} .err{color:var(--live)}
+.ok{color:var(--ok)} .err{color:var(--live)} .warn{color:var(--warn)}
+
+/* ---------- flash / notices ---------- */
+.flash{padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:14px; border:1px solid}
+.flash.ok{background:rgba(75,207,122,.10); border-color:rgba(75,207,122,.4); color:var(--ok)}
+.flash.warn{background:rgba(232,181,63,.10); border-color:rgba(232,181,63,.4); color:var(--warn)}
+.flash.error{background:rgba(255,74,61,.10); border-color:rgba(255,74,61,.4); color:var(--live)}
 
 /* ---------- cards ---------- */
 .card{
@@ -86,7 +105,7 @@ a:hover{text-decoration:underline}
   letter-spacing:2px; text-transform:uppercase; color:var(--dim);
   display:flex; align-items:center; gap:10px;
 }
-.card > h2::before{content:""; width:6px; height:6px; border-radius:1px; background:var(--amber)}
+.card > h2::before{content:""; width:6px; height:6px; border-radius:1px; background:var(--brand)}
 .card > h3{margin:16px 0 8px; font:600 13px/1 var(--sans); color:var(--ink)}
 .grid{display:grid; gap:18px}
 @media(min-width:760px){ .grid.cols-2{grid-template-columns:1fr 1fr} }
@@ -110,7 +129,7 @@ a:hover{text-decoration:underline}
 /* on-air banner */
 .onair{display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:6px;
   font:700 11px/1 var(--mono); letter-spacing:2px; text-transform:uppercase}
-.onair.live{background:rgba(229,72,77,.14); color:var(--live); border:1px solid rgba(229,72,77,.4)}
+.onair.live{background:rgba(255,74,61,.14); color:var(--live); border:1px solid rgba(255,74,61,.4)}
 .onair.idle{background:var(--panel-2); color:var(--dim); border:1px solid var(--line)}
 
 /* ---------- tables ---------- */
@@ -121,19 +140,22 @@ tbody tr:hover{background:var(--panel-2)}
 td.mono,.mono{font-family:var(--mono); font-size:13px}
 
 /* ---------- forms/buttons ---------- */
-input,select{
+input,select,textarea{
   background:var(--bg); color:var(--ink); border:1px solid var(--line-2);
   border-radius:7px; padding:8px 10px; font:14px var(--sans);
 }
-input:focus,select:focus{outline:2px solid var(--amber-dim); outline-offset:0; border-color:var(--amber-dim)}
-button{
-  background:var(--amber); color:#1a1406; border:0; border-radius:7px;
+textarea{font:13px/1.5 var(--mono); width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-dim); outline-offset:0; border-color:var(--brand-dim)}
+button,a.btn{
+  display:inline-block; background:var(--brand); color:#fff; border:0; border-radius:7px;
   padding:8px 15px; font:700 13px/1 var(--sans); cursor:pointer; letter-spacing:.2px;
 }
-button:hover{filter:brightness(1.08)}
-button.sec{background:var(--panel-2); color:var(--ink); border:1px solid var(--line-2)}
-button.sec:hover{border-color:var(--amber-dim)}
-button.danger{background:var(--live); color:#fff}
+button:hover,a.btn:hover{filter:brightness(1.1); text-decoration:none}
+button:disabled{opacity:.5; cursor:default; filter:none}
+button.sec,a.btn.sec{background:var(--panel-2); color:var(--ink); border:1px solid var(--line-2)}
+button.sec:hover,a.btn.sec:hover{border-color:var(--brand-dim)}
+button.danger{background:transparent; color:var(--live); border:1px solid var(--live)}
+button.danger:hover{background:rgba(255,74,61,.12)}
 .btnrow{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
 
 /* broadcast header: state chips left, actions right */
@@ -144,7 +166,9 @@ button.danger{background:var(--live); color:#fff}
 /* ---------- badges / teams ---------- */
 .badge{display:inline-block; padding:2px 9px; border-radius:20px; font:600 11px/1.4 var(--mono);
   background:var(--panel-2); border:1px solid var(--line-2); color:var(--dim)}
-.badge.on{color:var(--amber); border-color:var(--amber-dim)}
+.badge.on{color:var(--brand); border-color:var(--brand-dim)}
+.badge.warn{color:var(--warn); border-color:rgba(232,181,63,.5)}
+.badge.err{color:var(--live); border-color:rgba(255,74,61,.5)}
 .t-axis{color:var(--axis)} .t-allies{color:var(--allies)} .t-spec{color:var(--spec)}
 .tag-bot{font:600 9px/1 var(--mono); border:1px solid var(--spec); color:var(--spec);
   padding:1px 5px; border-radius:3px; margin-left:6px}
@@ -162,20 +186,22 @@ tr.hl{background:rgba(232,181,63,.08)}
   border-radius:8px; padding:12px; font:12px/1.5 var(--mono); white-space:pre-wrap}
 
 /* ---------- login ---------- */
-.loginbody{display:grid; place-items:center; min-height:100vh}
+.loginbody{display:grid; place-items:center; min-height:100vh;
+  background:linear-gradient(rgba(13,15,18,.55),rgba(13,15,18,.85)), url(img/login-bg.jpg) center/cover no-repeat fixed}
 .loginwrap{width:min(380px,92vw); text-align:center}
+.loginlogo{width:min(340px,80vw); height:auto; display:block; margin:0 auto}
 .loginmark{font:700 40px/1 var(--mono); letter-spacing:2px}
 .loginsub{font:600 10px/1 var(--mono); letter-spacing:5px; text-transform:uppercase; color:var(--dim); margin:8px 0 28px}
-.loginform{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; text-align:left}
+.loginform{background:rgba(20,24,33,.92); backdrop-filter:blur(4px); border:1px solid var(--line); border-radius:12px; padding:24px; text-align:left}
 .loginform label{display:block; font:600 10px/1 var(--mono); letter-spacing:1.5px; text-transform:uppercase; color:var(--dim); margin-bottom:16px}
 .loginform input{width:100%; margin-top:7px}
 .loginform button{width:100%; margin-top:6px; padding:11px}
-.formerr{background:rgba(229,72,77,.12); border:1px solid rgba(229,72,77,.4); color:var(--live);
+.formerr{background:rgba(255,74,61,.12); border:1px solid rgba(255,74,61,.4); color:var(--live);
   padding:9px 12px; border-radius:7px; font-size:13px; margin:0 0 16px}
 
 /* ---------- meters (system monitor) ---------- */
 .meter{height:8px; background:var(--bg); border:1px solid var(--line-2); border-radius:5px; overflow:hidden; margin-top:8px}
-.meter > span{display:block; height:100%; background:linear-gradient(90deg,var(--amber-dim),var(--amber))}
+.meter > span{display:block; height:100%; background:linear-gradient(90deg,var(--brand-dim),var(--brand))}
 .meter.hot > span{background:linear-gradient(90deg,#b5622f,var(--live))}
 
 /* reduced motion */
@@ -223,7 +249,14 @@ tr.hl{background:rgba(232,181,63,.08)}
 }
 
 @media(max-width:420px){
+  .brand img{height:30px}
+  .brand-text{display:none}
   .brand-mark{font-size:18px}
   .brand-sub{letter-spacing:2px}
   .statusgrid{grid-template-columns:1fr}
 }
+
+/* ---------- key/value tables (maintenance, settings) ---------- */
+table.kv th{width:220px; font:600 10px/1.3 var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--dim)}
+pre.box{background:#0a0c10; border:1px solid var(--line); border-radius:8px; padding:12px;
+  font:12px/1.5 var(--mono); white-space:pre-wrap; overflow:auto; max-height:320px}

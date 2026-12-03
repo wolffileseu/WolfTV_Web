@@ -5,11 +5,15 @@ require __DIR__ . '/inc/bootstrap.php';
  * Browser source for OBS. Not behind the panel login (OBS can't auth), so it
  * only exposes public tracker data. Appearance is set on the Overlay page.
  */
-$token = (string) cfg('overlay.token', '');
-if ($token !== '' && (string) ($_GET['token'] ?? '') !== $token) {
+// The token lives in the settings table (Overlay page). It used to be read
+// through cfg(), which only sees `cfg:` overrides and config.php -- so a token
+// set on the Overlay page was never enforced.
+$token = overlay_token();
+if ($token !== '' && !hash_equals($token, (string) ($_GET['token'] ?? ''))) {
     http_response_code(403);
     exit('forbidden');
 }
+header('X-Content-Type-Options: nosniff');
 $oc = overlay_config();
 $cfgHash = substr(md5(json_encode($oc)), 0, 8);
 
@@ -25,27 +29,27 @@ if (($_GET['data'] ?? '') === '1') {
         if ($s) {
             $out = [
                 'ok' => true, 'addr' => $addr, 'id' => $s['id'] ?? null,
-                'hostname_html' => $s['hostname_html'] ?? htmlspecialchars($s['hostname'] ?? ''),
-                'map' => $s['current_map'] ?? ($status['map'] ?? ''),
+                'hostname_html' => server_name_html($s),
+                'map' => $s['current_map'] ?? ($status['telemetry']['map'] ?? ''),
                 'players' => (int) ($s['current_players'] ?? 0),
                 'max_players' => (int) ($s['max_players'] ?? 0),
-                'mod' => $s['mod'] ?? '',
+                'mod' => $s['mod_name'] ?? ($s['mod'] ?? ''),
             ];
         } else {
-            $out['map'] = (string) ($status['map'] ?? '');
+            $out['map'] = (string) ($status['telemetry']['map'] ?? '');
         }
     }
     if ($oc['show_stats']) {
         $out['online'] = online_stats();
     }
     $out['cfg'] = $cfgHash;   // lets the overlay detect a settings change and reload
-    echo json_encode($out);
+    echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
 /* ---- display ---- */
 $tok = $token !== '' ? '&token=' . rawurlencode($token) : '';
-$acc = preg_match('/^#[0-9a-fA-F]{6}$/', $oc['accent']) ? $oc['accent'] : '#e0982c';
+$acc = preg_match('/^#[0-9a-fA-F]{6}$/', $oc['accent']) ? $oc['accent'] : '#e3261c';
 $edge = $oc['anchor'] === 'top' ? 'top' : 'bottom';
 $bgA = sprintf('%.2f', $oc['opacity'] / 100);
 $scale = $oc['scale'] / 100;
@@ -74,6 +78,8 @@ $scale = $oc['scale'] / 100;
           font-family:'Consolas',monospace; }
   .logo b { color:#7a1f1f; }
   .logo img { height:34px; display:block; }
+  .logo.brand { background:transparent; padding:0 6px 0 10px; }
+  .logo.brand img { height:46px; }
   .seg { display:flex; align-items:center; gap:22px; padding:14px 22px; min-width:0; flex:1; }
   .cell { min-width:0; } .cell.fixed { flex-shrink:0; }
   .label { color:#7a8492; font-size:10px; letter-spacing:2.5px;
@@ -100,36 +106,42 @@ $scale = $oc['scale'] / 100;
 <body data-cfg="<?= $cfgHash ?>">
   <div class="wrap" id="wrap">
     <div class="bar">
-      <div class="logo"><?php if ($oc['logo_url']): ?><img src="<?= h($oc['logo_url']) ?>" alt="logo"><?php else: ?>WOLF<b>TV</b><?php endif; ?></div>
+      <?php if ($oc['logo_mode'] === 'image' && $oc['logo_url'] !== ''): ?>
+      <div class="logo"><img src="<?= h($oc['logo_url']) ?>" alt="logo"></div>
+      <?php elseif ($oc['logo_mode'] === 'text'): ?>
+      <div class="logo">WOLF<b>TV</b></div>
+      <?php else: ?>
+      <div class="logo brand"><img src="<?= asset('assets/img/badge.png') ?>" alt="WolfTV"></div>
+      <?php endif; ?>
       <div class="seg">
         <div class="cell" id="serverCell" <?= $oc['show_server'] ? '' : 'style="display:none"' ?>>
-          <div class="label">SERVER</div><div class="value" id="server">—</div>
+          <div class="label">SERVER</div><div class="value" id="server">â€”</div>
         </div>
         <div class="divider"></div>
         <div class="cell fixed" id="mapCell" <?= $oc['show_map'] ? '' : 'style="display:none"' ?>>
-          <div class="label">MAP</div><div class="value mono" id="map">—</div>
+          <div class="label">MAP</div><div class="value mono" id="map">â€”</div>
         </div>
         <div class="divider"></div>
         <div class="cell fixed" id="pcell" <?= $oc['show_players'] ? '' : 'style="display:none"' ?>>
-          <div class="label">PLAYERS</div><div class="value mono" id="players">—</div>
+          <div class="label">PLAYERS</div><div class="value mono" id="players">â€”</div>
         </div>
       </div>
       <?php if ($oc['show_motw']): ?>
       <div class="motw">
         <i class="label" style="font-style:normal">MAP OF THE WEEK</i>
-        <div class="cell fixed"><div class="value mono" style="color:<?= $acc ?>" id="motw"><?= h($oc['motw_map'] ?: '—') ?></div></div>
+        <div class="cell fixed"><div class="value mono" style="color:<?= $acc ?>" id="motw"><?= h($oc['motw_map'] ?: 'â€”') ?></div></div>
       </div>
       <?php endif; ?>
       <div class="connect" id="connectBox" style="background:<?= $acc ?>1a;<?= $oc['show_connect'] ? '' : 'display:none' ?>">
         <div class="dot"></div>
         <div class="cell fixed"><div class="label">CONNECT</div>
-          <div class="value mono" id="connect" style="color:<?= $acc ?>">—</div></div>
+          <div class="value mono" id="connect" style="color:<?= $acc ?>">â€”</div></div>
       </div>
     </div>
     <div class="footer" id="footer" <?= $oc['show_stats'] ? '' : 'style="display:none"' ?>>
       <div class="brand" style="color:<?= $acc ?>"><?= h($oc['footer_text']) ?></div>
       <div class="stats">
-        <span><b id="stServers">—</b> servers</span><span><b id="stPlayers">—</b> online</span>
+        <span><b id="stServers">â€”</b> servers</span><span><b id="stPlayers">â€”</b> online</span>
       </div>
     </div>
   </div>
@@ -150,8 +162,8 @@ async function tick(){
     const d = await (await fetch(DATA_URL + Date.now(), {cache:'no-store'})).json();
     hasData = !!(d.ok || d.addr);
     if (hasData) {
-      const sv=document.getElementById('server'); if(sv) sv.innerHTML=d.hostname_html||'—';
-      const mp=document.getElementById('map'); if(mp) mp.textContent=d.map||'—';
+      const sv=document.getElementById('server'); if(sv) sv.innerHTML=d.hostname_html||'â€”';
+      const mp=document.getElementById('map'); if(mp) mp.textContent=d.map||'â€”';
       const pc=document.getElementById('pcell');
       if (pc && pc.style.display!=='none' && d.max_players)
         document.getElementById('players').innerHTML=num(d.players)+'<span class="max">/'+num(d.max_players)+'</span>';

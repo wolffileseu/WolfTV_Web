@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 define('WOLFTV_ROOT', dirname(__DIR__));
+define('WOLFTV_PANEL_VERSION', '1.1.0');
 
 // ---- config ------------------------------------------------------------
 $__cfgFile = WOLFTV_ROOT . '/config.php';
@@ -92,6 +93,15 @@ function cfg_is_override(string $key): bool
     return array_key_exists($key, cfg_overrides());
 }
 
+/** True if this request came in over HTTPS (directly or via a proxy). */
+function is_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    return strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+}
+
 // ---- includes ----------------------------------------------------------
 require __DIR__ . '/db.php';
 require __DIR__ . '/helpers.php';
@@ -100,13 +110,30 @@ require __DIR__ . '/agent.php';
 require __DIR__ . '/servers.php';
 require __DIR__ . '/layout.php';
 
+// ---- time zone + schema migrations --------------------------------------
+if (!empty($GLOBALS['__CFG']['db'])) {
+    // Event times are entered and shown in the panel's time zone (Settings);
+    // MySQL's NOW()/CURRENT_TIMESTAMP is put on the same offset so stored and
+    // compared times agree.
+    $tz = (string) cfg('panel.timezone', '');
+    if ($tz !== '' && in_array($tz, timezone_identifiers_list(), true)) {
+        date_default_timezone_set($tz);
+    }
+    try {
+        db()->exec("SET time_zone = '" . date('P') . "'");
+    } catch (Throwable $e) {
+    }
+    db_migrate();
+}
+
 // ---- session (web only) ------------------------------------------------
 if (PHP_SAPI !== 'cli') {
     session_name('wolftv_sess');
     session_set_cookie_params([
         'httponly' => true,
         'samesite' => 'Lax',
-        'secure'   => (bool) cfg('security.secure_cookies', false),
+        // forced on when the request itself is HTTPS
+        'secure'   => (bool) cfg('security.secure_cookies', false) || is_https(),
     ]);
     session_start();
 }

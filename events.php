@@ -10,23 +10,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $title = trim((string)($_POST['title'] ?? ''));
         $s = strtotime((string)($_POST['starts_at'] ?? ''));
         $e = strtotime((string)($_POST['ends_at'] ?? ''));
-        if (preg_match('/^[\w.\-]+:\d{2,5}$/', $addr) && $title !== '' && $s && $e && $e > $s) {
+        $sid   = (int)($_POST['server_id'] ?? 0) ?: null;
+        if (!valid_addr($addr)) {
+            flash('error', 'Not a valid server address (ip:port).');
+        } elseif ($title === '') {
+            flash('error', 'The event needs a title.');
+        } elseif (!$s || !$e || $e <= $s) {
+            flash('error', 'The end must be after the start.');
+        } else {
+            if (!$sid) {
+                // look up the tracker id so the event gets the server's overlay
+                $row = resolve_server($addr);
+                $sid = $row && isset($row['id']) ? (int)$row['id'] : null;
+            }
             db_insert('events', [
-                'title'     => $title,
+                'title'     => mb_substr($title, 0, 160),
                 'addr'      => $addr,
-                'server_id' => (int)($_POST['server_id'] ?? 0) ?: null,
+                'server_id' => $sid,
                 'starts_at' => date('Y-m-d H:i:s', $s),
                 'ends_at'   => date('Y-m-d H:i:s', $e),
             ]);
-            activity('event added: ' . $title);
+            activity('event added by ' . actor() . ': ' . $title);
+            flash('ok', 'Event “' . $title . '” scheduled.');
         }
     }
     if (($_POST['do'] ?? '') === 'del') {
-        q('DELETE FROM events WHERE id = ?', [(int)($_POST['id'] ?? 0)]);
-        activity('event deleted #' . (int)($_POST['id'] ?? 0));
+        $id = (int)($_POST['id'] ?? 0);
+        $t  = qv('SELECT title FROM events WHERE id = ?', [$id]);
+        q('DELETE FROM events WHERE id = ?', [$id]);
+        activity('event deleted by ' . actor() . ': ' . ($t ?? "#$id"));
     }
-    header('Location: events.php');
-    exit;
+    redirect('events.php');
 }
 
 page_head('Events');
@@ -39,8 +53,8 @@ $now = time();
   <form method="post" class="btnrow">
     <?= csrf_field() ?>
     <input type="hidden" name="do" value="add">
-    <input name="title" placeholder="Event title" required style="flex:2;min-width:180px">
-    <input name="addr" placeholder="ip:port" required style="flex:1;min-width:120px">
+    <input name="title" placeholder="Event title" required maxlength="160" style="flex:2;min-width:180px">
+    <input name="addr" placeholder="ip:port" required pattern="[A-Za-z0-9.\-]+:[0-9]{1,5}" style="flex:1;min-width:120px">
     <input type="datetime-local" name="starts_at" required>
     <input type="datetime-local" name="ends_at" required>
     <button>Add event</button>
@@ -49,7 +63,8 @@ $now = time();
 
 <div class="card">
   <h2>Upcoming</h2>
-  <?php $events = events_all(); if (!$events): ?>
+  <p class="dim" style="font-size:12px">Times are server time (<?= h(date_default_timezone_get()) ?>, now <?= h(date('Y-m-d H:i')) ?>). Past events are hidden after 7 days.</p>
+  <?php $events = events_upcoming(7); if (!$events): ?>
     <p class="dim">No events scheduled.</p>
   <?php else: ?>
     <table><thead><tr><th>Title</th><th>Server</th><th>Start</th><th>End</th><th>Status</th><th></th></tr></thead><tbody>

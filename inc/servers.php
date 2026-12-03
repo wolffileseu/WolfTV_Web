@@ -1,14 +1,38 @@
 <?php
-/** WolfTV Panel — server pool + event helpers. */
+/** WolfTV Panel â€” server pool + event helpers. */
 declare(strict_types=1);
 
-/** Fetch the raw server list from the configured endpoint. */
+/** Last error of fetch_servers() in this request, or null. */
+function servers_error(?string $set = null, bool $clear = false): ?string
+{
+    static $err = null;
+    if ($clear) {
+        $err = null;
+    } elseif ($set !== null) {
+        $err = $set;
+    }
+    return $err;
+}
+
+/**
+ * Fetch the raw server list from the configured endpoint. Cached for 30 s so
+ * the control page, the rotation page and the cron tick share one request.
+ */
 function fetch_servers(): array
 {
-    $res  = http_json('GET', (string) cfg('servers.endpoint'), null, [], 15);
-    $list = $res['data'] ?? (isset($res[0]) ? $res : []);
-    $out  = [];
-    foreach ($list as $s) {
+    servers_error(null, true);
+    $endpoint = (string) cfg('servers.endpoint');
+    $list = cached('servers:' . $endpoint, 30, function () use ($endpoint) {
+        $res = http_json('GET', $endpoint, null, [], 15);
+        if (isset($res['_error'])) {
+            servers_error($res['_error']);
+            return null;                       // not cached: retry next time
+        }
+        $rows = $res['data'] ?? (isset($res[0]) ? $res : []);
+        return is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
+    });
+    $out = [];
+    foreach ((array) $list as $s) {
         if (!isset($s['ip'], $s['port'])) {
             continue;
         }
@@ -82,10 +106,19 @@ function events_all(): array
                FROM events ORDER BY starts_at ASC');
 }
 
+/** Events that are still relevant (not ended more than the post window + $keepDays ago). */
+function events_upcoming(int $keepDays = 7): array
+{
+    $cut = date('Y-m-d H:i:s', time() - $keepDays * 86400);
+    return qa('SELECT id, title, addr, server_id, starts_at, ends_at
+               FROM events WHERE ends_at >= ? ORDER BY starts_at ASC', [$cut]);
+}
+
 function event_active(int $now): ?array
 {
     $pre  = (int) cfg('automation.event_pre_minutes', 15) * 60;
     $post = (int) cfg('automation.event_post_minutes', 15) * 60;
+    // earliest-starting match wins when windows overlap
     foreach (events_all() as $e) {
         $from = strtotime($e['starts_at']) - $pre;
         $to   = strtotime($e['ends_at']) + $post;
@@ -104,39 +137,50 @@ function event_active(int $now): ?array
  */
 function resolve_server(string $addr): ?array
 {
-    static $cache = [];
-    if (isset($cache[$addr])) {
-        return $cache[$addr] ?: null;
-    }
     // The tracker search does NOT match "ip:port" -- searching the bare IP
     // returns every server on that IP, so we query by IP and pick the port
     // ourselves. (46.225.208.146:27960 finds nothing; 46.225.208.146 finds
-    // both :27960 and :27970.)
-    $ip   = explode(':', $addr)[0];
-    $base = rtrim((string) cfg('wolffiles.api', 'https://wolffiles.eu'), '/');
-    $url  = $base . '/api/v1/tracker/servers/search?q=' . rawurlencode($ip) . '&limit=20';
-    $res  = http_json('GET', $url, null, [], 8);
-    $rows = $res['data'] ?? [];
-    foreach ($rows as $s) {
-        $a = ($s['address'] ?? (($s['ip'] ?? '') . ':' . ($s['port'] ?? '')));
-        if ($a === $addr) {
-            return $cache[$addr] = $s;   // exact ip:port match
+    // both :27960 and :27970.) Cached 30 s: every overlay instance polls this.
+    $row = cached('resolve:' . $addr, 30, function () use ($addr) {
+        $ip   = explode(':', $addr)[0];
+        $base = rtrim((string) cfg('wolffiles.api', 'https://wolffiles.eu'), '/');
+        $url  = $base . '/api/v1/tracker/servers/search?q=' . rawurlencode($ip) . '&limit=20';
+        $res  = http_json('GET', $url, null, [], 8);
+        if (isset($res['_error'])) {
+            return null;                       // not cached: retry next poll
         }
-    }
-    // no exact port match -- don't guess a neighbour on the same IP
-    $cache[$addr] = false;
-    return null;
+        foreach (($res['data'] ?? []) as $s) {
+            $a = ($s['address'] ?? (($s['ip'] ?? '') . ':' . ($s['port'] ?? '')));
+            if ($a === $addr) {
+                return $s;                     // exact ip:port match
+            }
+        }
+        return false;                          // no exact port match -- don't guess a neighbour
+    });
+    return is_array($row) ? $row : null;
 }
 
 /** Global live counts for the stats widget: {players_online, servers_online}. */
 function online_stats(): array
 {
-    $base = rtrim((string) cfg('wolffiles.api', 'https://wolffiles.eu'), '/');
-    $res  = http_json('GET', $base . '/api/v1/tracker/online', null, [], 8);
-    return [
-        'players' => (int) ($res['players_online'] ?? 0),
-        'servers' => (int) ($res['servers_online'] ?? 0),
-    ];
+    $v = cached('online', 60, function () {
+        $base = rtrim((string) cfg('wolffiles.api', 'https://wolffiles.eu'), '/');
+        $res  = http_json('GET', $base . '/api/v1/tracker/online', null, [], 8);
+        if (isset($res['_error'])) {
+            return null;
+        }
+        return [
+            'players' => (int) ($res['players_online'] ?? 0),
+            'servers' => (int) ($res['servers_online'] ?? 0),
+        ];
+    });
+    return is_array($v) ? $v : ['players' => 0, 'servers' => 0];
+}
+
+/** Overlay access token (DB setting, set on the Overlay page). */
+function overlay_token(): string
+{
+    return trim((string) setting_get('overlay.token', ''));
 }
 
 /** Overlay appearance settings, panel-editable, with sane defaults. */
@@ -147,7 +191,7 @@ function overlay_config(): array
         'pos_x'        => (int) $g('pos_x', 24),
         'pos_y'        => (int) $g('pos_y', 24),
         'anchor'       => (string) $g('anchor', 'bottom'),
-        'accent'       => (string) $g('accent', '#e0982c'),
+        'accent'       => (string) $g('accent', '#e3261c'),
         'show_server'  => (string) $g('show_server', '1') === '1',
         'show_map'     => (string) $g('show_map', '1') === '1',
         'show_connect' => (string) $g('show_connect', '1') === '1',
@@ -156,8 +200,12 @@ function overlay_config(): array
         // appearance
         'scale'        => max(50, min(200, (int) $g('scale', 100))),   // % size
         'opacity'      => max(20, min(100, (int) $g('opacity', 86))),  // bar bg %
-        'logo_url'     => (string) $g('logo_url', ''),                 // image instead of WOLFTV text
-        'footer_text'  => (string) $g('footer_text', 'Wolffiles.eu · 24/7 ET broadcast'),
+        'logo_url'     => (string) $g('logo_url', ''),                 // custom logo image
+        // badge = WolfTV badge (default) | text = WOLFTV lettering | image = logo_url
+        'logo_mode'    => in_array($g('logo_mode', ''), ['badge', 'text', 'image'], true)
+                            ? (string) $g('logo_mode', '')
+                            : ((string) $g('logo_url', '') !== '' ? 'image' : 'badge'),
+        'footer_text'  => (string) $g('footer_text', 'Wolffiles.eu Â· 24/7 ET broadcast'),
         'refresh_sec'  => max(3, min(120, (int) $g('refresh_sec', 10))),
         // visibility cycle
         'cycle'        => (string) $g('cycle', '0') === '1',           // pulse in/out

@@ -6,12 +6,13 @@ require_login();
 if (($_GET['ajax'] ?? '') === 'image') {
     $url = rtrim((string) cfg('agent.url'), '/') . '/preview?width=960';
     if (($_GET['source'] ?? '') !== '') {
-        $url .= '&source=' . rawurlencode((string) $_GET['source']);
+        $url .= '&source=' . rawurlencode(mb_substr((string) $_GET['source'], 0, 100));
     }
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 8,
+        CURLOPT_CONNECTTIMEOUT => 4,
         CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . cfg('agent.token')],
     ]);
     $body = curl_exec($ch);
@@ -24,14 +25,16 @@ if (($_GET['ajax'] ?? '') === 'image') {
         header('Content-Type: text/plain');
         exit('preview unavailable');
     }
-    header('Content-Type: image/jpeg');
+    header('Content-Type: ' . (preg_match('#^image/(jpeg|png|webp)#', $type, $m) ? 'image/' . $m[1] : 'image/jpeg'));
+    header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
     echo $body;
     exit;
 }
 
 $channel = trim((string) cfg('twitch.channel', ''));
-$parent  = $_SERVER['HTTP_HOST'] ?? '';
+// Twitch wants the bare host name as `parent` -- no port, no scheme
+$parent  = preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? ''));
 
 page_head('Preview');
 ?>
@@ -76,6 +79,7 @@ const pstate = document.getElementById('pstate');
 let timer = null;
 
 function load(){
+  if (document.hidden) return;   // no screenshots for a background tab
   const img = new Image();
   img.onload = () => { shot.src = img.src; pstate.textContent = new Date().toLocaleTimeString(); };
   img.onerror = () => { pstate.textContent = 'preview unavailable'; };

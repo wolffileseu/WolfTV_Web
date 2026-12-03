@@ -37,3 +37,12 @@ CREATE TABLE IF NOT EXISTS `activity_log` (
   PRIMARY KEY (`id`),
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `login_attempts` (
+  `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ip`           VARCHAR(45)  NOT NULL,
+  `username`     VARCHAR(64)  NOT NULL,
+  `attempted_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ip_time` (`ip`, `attempted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,34 +1,46 @@
+<p align="center">
+  <img src="assets/img/logo.png" alt="WolfTV — Powered by Wolffiles.eu" width="420">
+</p>
+
 # WolfTV Panel
 
 Web control panel for **WolfTV** — an automated 24/7 spectator broadcast
-for *Wolfenstein: Enemy Territory*. The panel drives the [WolfTV
-agent](https://github.com/wolffileseu/wolftv-agent), which in turn controls
-a patched ET client and OBS to produce the stream.
+for *Wolfenstein: Enemy Territory*. The panel drives the
+[WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent), which in turn
+controls the patched ET:Legacy client
+([WolfTV client](https://github.com/wolffileseu/WolfTV_Client)) and OBS to
+produce the stream.
 
 This is the operator's cockpit: see broadcast status, switch servers,
-follow players, schedule events, and watch the live kill/objective feed.
-
-![panel](docs/screenshot.png)
+follow players, schedule events, cut replays and keep the agent up to date.
 
 ## What it does
 
-- **Control** — live broadcast status (ET / OBS / pipeline / audio), manual
-  server switching, a client console, and the rotation server pool.
-- **Live feed** — real-time kills, objectives, dynamite and multikill
-  highlights reported by the client, plus recorded demo segments.
-- **Players** — live roster with one-click camera follow.
-- **Events** — schedule servers the broadcast joins around a time window.
-- **Log** — the agent's log, streamed.
-- **Users & roles** — admin / operator / viewer, database-backed.
-- **Automation** — a one-minute cron rotates servers, honours manual holds,
-  and joins scheduled events automatically.
+| Page | Role | What |
+|---|---|---|
+| **Control** | viewer | on-air state, ET / OBS / pipeline / watchdog / audio, CPU/GPU monitor, agent + client version, update and crash notices, manual switch, client console, server pool, recent activity |
+| **Live Feed** | viewer | kills, objectives, dynamite, multikill highlights and demo segments as the client reports them |
+| **Preview** | viewer | still of the current OBS scene (no stream delay) + the embedded Twitch player |
+| **Players** | viewer | live roster; operators can point the camera at a player |
+| **Replay** | operator | switch scenes (live / replay / standby), air a highlight from a recorded demo |
+| **Director** | operator | auto-replay on/off, candidates, live tuning (fields come from the agent) |
+| **Rotation** | operator | optional whitelist the automatic rotation picks from |
+| **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
+| **Events** | operator | schedule servers the broadcast joins around a time window |
+| **Log** | viewer | the agent's log, streamed and colour-coded |
+| **Agent** | admin | agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
+| **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
+
+**Automation** — `tick.php` runs every minute from cron. Priority: active
+event → manual hold → rotation every N hours (skipping the last N servers).
+Only one tick runs at a time (a switch can take minutes).
 
 ## Requirements
 
-- PHP 8.1+ with `pdo_mysql` and `curl`
+- PHP 8.1+ with `pdo_mysql` and `curl` (`gd` is not needed)
 - MySQL or MariaDB
-- A running [WolfTV agent](https://github.com/wolffileseu/wolftv-agent)
-  reachable from the panel host
+- A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
+  (v1.2+ for the Agent page) reachable from the panel host
 
 ## Install
 
@@ -38,35 +50,83 @@ follow players, schedule events, and watch the live kill/objective feed.
    `config.example.php` by hand.
 3. Open the site in a browser — you'll be sent to `install/`.
 4. Fill in the database, agent URL + token, and your admin account.
-5. **Delete the `install/` folder** when the installer says so.
+5. **Delete the `install/` folder** (the panel reminds admins until you do).
 6. Add the automation cron:
 
    ```
    * * * * * php /path/to/wolftv-panel/tick.php
    ```
 
-That's it — sign in with the admin account you just created.
+7. Under **Settings** set the time zone (event times are entered in it) and,
+   optionally, the Twitch channel.
+
+## Update
+
+Replace the files (or `git pull`), keep `config.php`. Database changes are
+applied automatically on the first request after the update (the
+`schema_version` row in `settings` records the state) — the installer is not
+needed for that.
+
+## Configuration
+
+`config.php` holds the database credentials and the defaults. Everything
+except `db` and `security` can be overridden in **Settings** (stored in the
+`settings` table as `cfg:<key>`; clearing a field falls back to the file).
+
+| Key | Meaning |
+|---|---|
+| `agent.url`, `agent.token` | where the agent listens, and its bearer token (same as `token` in the agent's `config.json`) |
+| `servers.endpoint` | JSON list of ET servers for the pool (default: Wolffiles tracker) |
+| `servers.overlay_template` | overlay URL handed to the agent on a switch; `{id}` = tracker server id |
+| `wolffiles.api` | base URL for server lookup and online statistics (overlay) |
+| `twitch.channel` | channel for the Preview page player (Twitch embeds only on HTTPS pages) |
+| `panel.timezone` | PHP time zone for event times and timestamps, e.g. `Europe/Luxembourg` |
+| `automation.*` | rotation hours, manual hold minutes, event pre/post minutes, history size, min players |
+| `security.secure_cookies` | force the Secure cookie flag (HTTPS requests get it anyway) |
+
+Tracker responses are cached for 30–60 s (in the system temp dir) so the
+overlay, the pages and the cron share requests.
 
 ## Security notes
 
 - The agent token must match the one in the agent's config, and the
-  agent's port should be firewalled to the panel host only.
-- Serve the panel over HTTPS and set `security.secure_cookies => true`.
-- The `data/` directory and `config.php` are protected by the bundled
-  `.htaccess` on Apache; on nginx, deny access to them in your site config.
+  agent's port should be firewalled to the panel host only. The browser
+  never sees the token: every agent call goes through PHP.
+- Serve the panel over HTTPS.
+- Sign-in is throttled: 5 failed attempts per IP lock that IP for 15 minutes.
+  All forms and AJAX posts carry a CSRF token.
+- Coloured server names from the tracker (`hostname_html`) are sanitised:
+  only `<span>` with a colour survives.
+- `overlay.php` is public (OBS can't log in) and shows only public data. Set
+  an **access token** on the Overlay page to make its URL unguessable.
+- `config.php`, `tick.php`, `inc/`, `data/` and `*.sql` are denied by the
+  bundled `.htaccess` files on Apache. On nginx add:
+
+  ```nginx
+  location ~ ^/(config(\.example)?\.php|tick\.php|inc/|data/|install/schema\.sql) { deny all; }
+  location ~ \.(md|zip)$ { deny all; }
+  ```
 
 ## Roles
 
 | Role      | Can do                                                        |
 |-----------|--------------------------------------------------------------|
-| viewer    | read-only: control view, live feed, log                      |
-| operator  | + switch servers, follow players, manage events, console     |
-| admin     | + manage users and see settings                              |
+| viewer    | read-only: control view, live feed, preview, players, log    |
+| operator  | + switch servers, follow players, replays, director, rotation, overlay, events, console |
+| admin     | + agent maintenance, users and roles, settings               |
+
+## Branding
+
+`assets/img/` holds web-sized copies of the WolfTV artwork from the client
+(`wolftv/branding/` in [WolfTV_Client](https://github.com/wolffileseu/WolfTV_Client)):
+the badge (top bar, overlay), the logo and the menu background (sign-in),
+the icon (favicon / touch icon) and the "Powered by Wolffiles.eu" banner
+(footer). The panel's accent colour is the WolfTV red. The images were
+created for Wolffiles.eu / WolfTV.
 
 ## License
 
 MIT — see [LICENSE](LICENSE).
 
 WolfTV Panel is part of the WolfTV project by [wahke](https://wahke.lu) /
-[Wolffiles.eu](https://wolffiles.eu). It talks to the agent and a patched
-ET:Legacy client, which live in separate repositories.
+[Wolffiles.eu](https://wolffiles.eu).

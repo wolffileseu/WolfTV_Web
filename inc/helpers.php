@@ -13,7 +13,15 @@ function json_out($data, int $code = 200): void
 {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+/** Redirect (same site) and exit. */
+function redirect(string $to): void
+{
+    header('Location: ' . $to);
     exit;
 }
 
@@ -32,13 +40,36 @@ function csrf_field(): string
     return '<input type="hidden" name="csrf" value="' . h(csrf_token()) . '">';
 }
 
+function csrf_valid(?string $token): bool
+{
+    return $token !== null && $token !== '' && hash_equals($_SESSION['csrf'] ?? '', $token);
+}
+
 function csrf_check(): void
 {
-    $ok = isset($_POST['csrf']) && hash_equals($_SESSION['csrf'] ?? '', (string)$_POST['csrf']);
-    if (!$ok) {
+    if (!csrf_valid(isset($_POST['csrf']) ? (string)$_POST['csrf'] : null)) {
         http_response_code(403);
-        exit('CSRF token mismatch');
+        exit('CSRF token mismatch — reload the page and try again.');
     }
+}
+
+/* ---- flash messages (one-shot, shown on the next page) ---- */
+
+/** Queue a message for the next rendered page. $type: ok | warn | error */
+function flash(string $type, string $message): void
+{
+    if (PHP_SAPI === 'cli' || session_status() !== PHP_SESSION_ACTIVE) {
+        return;
+    }
+    $_SESSION['flash'][] = ['type' => $type, 'msg' => $message];
+}
+
+/** Take all queued messages. */
+function flash_take(): array
+{
+    $f = $_SESSION['flash'] ?? [];
+    unset($_SESSION['flash']);
+    return is_array($f) ? $f : [];
 }
 
 /* ---- settings key/value store (DB) ---- */
@@ -58,9 +89,7 @@ function setting_set(string $key, $value): void
 /** The panel's runtime state is a JSON blob in settings['state']. */
 function state_get(): array
 {
-    $raw = setting_get('state', '');
-    $j = $raw ? json_decode($raw, true) : null;
-    return is_array($j) ? $j : [
+    $def = [
         'mode'        => 'rotation',   // rotation | manual | event | stopped
         'server_id'   => null,
         'server_addr' => '',
@@ -69,6 +98,10 @@ function state_get(): array
         'last_switch' => 0,
         'history'     => [],
     ];
+    $raw = setting_get('state', '');
+    $j = $raw ? json_decode($raw, true) : null;
+    // merge over the defaults so a partial/older blob never yields undefined keys
+    return is_array($j) ? array_merge($def, $j) : $def;
 }
 
 function state_set(array $st): void
@@ -90,8 +123,68 @@ function activity(string $message, string $level = 'info'): void
 function activity_recent(int $limit = 50): array
 {
     return qa('SELECT created_at, level, message FROM activity_log
-               ORDER BY id DESC LIMIT ' . (int)$limit);
+               ORDER BY id DESC LIMIT ' . max(1, min(1000, $limit)));
 }
+
+/** Who is acting, for the activity log. */
+function actor(): string
+{
+    if (PHP_SAPI === 'cli') {
+        return 'cron';
+    }
+    return current_user()['username'] ?? '?';
+}
+
+/* ---- validation ---- */
+
+/** "host:port" with a sane host and a port in 1..65535. */
+function valid_addr(string $addr): bool
+{
+    if (!preg_match('/^([A-Za-z0-9.\-]{1,100}):(\d{1,5})$/', $addr, $m)) {
+        return false;
+    }
+    $port = (int)$m[2];
+    return $port >= 1 && $port <= 65535;
+}
+
+/* ---- small cache for outbound HTTP (tracker API) ---- */
+
+function cache_dir(): string
+{
+    $d = sys_get_temp_dir() . '/wolftv-panel-' . substr(md5(WOLFTV_ROOT), 0, 10);
+    if (!is_dir($d)) {
+        @mkdir($d, 0700, true);
+    }
+    return $d;
+}
+
+/**
+ * Return the cached value for $key if younger than $ttl seconds, otherwise
+ * call $fn, cache and return its result. Results equal to null are not cached.
+ */
+function cached(string $key, int $ttl, callable $fn)
+{
+    $f = cache_dir() . '/' . md5($key) . '.json';
+    if (is_file($f) && (time() - (int) @filemtime($f)) < $ttl) {
+        $raw = @file_get_contents($f);
+        if ($raw !== false) {
+            $j = json_decode($raw, true);
+            if (is_array($j) && array_key_exists('v', $j)) {
+                return $j['v'];
+            }
+        }
+    }
+    $v = $fn();
+    if ($v !== null) {
+        $tmp = $f . '.' . getmypid();
+        if (@file_put_contents($tmp, json_encode(['v' => $v])) !== false) {
+            @rename($tmp, $f);
+        }
+    }
+    return $v;
+}
+
+/* ---- ET text ---- */
 
 /** Render ET colour codes (^0-^9) as HTML spans. Escapes the raw text. */
 function et_color(string $s): string
@@ -101,7 +194,7 @@ function et_color(string $s): string
           '5'=>'#4ad5d5','6'=>'#b98cff','7'=>'#e8e6dd','8'=>'#e08a3c','9'=>'#9c987f'];
     $out = ''; $cur = $c['7']; $buf = '';
     $flush = function () use (&$out, &$buf, &$cur) {
-        if ($buf !== '') { $out .= '<span style="color:'.$cur.'">'.htmlspecialchars($buf, ENT_QUOTES).'</span>'; $buf=''; }
+        if ($buf !== '') { $out .= '<span style="color:'.$cur.'">'.h($buf).'</span>'; $buf=''; }
     };
     for ($i = 0, $n = strlen($s); $i < $n; $i++) {
         if ($s[$i] === '^' && $i+1 < $n && $s[$i+1] >= '0' && $s[$i+1] <= '9') {
@@ -110,4 +203,70 @@ function et_color(string $s): string
     }
     $flush();
     return $out;
+}
+
+/**
+ * Sanitise coloured-name HTML from the server tracker (hostname_html).
+ * Only <span> survives, with at most a colour style and a plain class; every
+ * other tag is dropped and all text is escaped. The tracker is a third party
+ * from the panel's point of view, so its HTML is never echoed as-is.
+ */
+function safe_name_html(?string $html): string
+{
+    $html = (string) $html;
+    if ($html === '') {
+        return '';
+    }
+    $out = '';
+    $open = 0;
+    foreach (preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $part) {
+        if ($part[0] !== '<') {
+            $out .= h(html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            continue;
+        }
+        if (preg_match('#^</span\s*>$#i', $part)) {
+            if ($open > 0) { $out .= '</span>'; $open--; }
+            continue;
+        }
+        if (preg_match('#^<span\b([^>]*)>$#i', $part, $m)) {
+            $attrs = '';
+            if (preg_match('/\bstyle\s*=\s*["\']\s*color\s*:\s*(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20}|rgba?\([0-9.,\s%]+\))\s*;?\s*["\']/i', $m[1], $c)) {
+                $attrs .= ' style="color:' . h($c[1]) . '"';
+            }
+            if (preg_match('/\bclass\s*=\s*["\']([\w\- ]{1,60})["\']/', $m[1], $c)) {
+                $attrs .= ' class="' . h($c[1]) . '"';
+            }
+            $out .= '<span' . $attrs . '>';
+            $open++;
+        }
+        // anything else: dropped
+    }
+    return $out . str_repeat('</span>', $open);
+}
+
+/** Best display name for a tracker row: coloured if possible, plain otherwise. */
+function server_name_html(array $s): string
+{
+    if (!empty($s['hostname_html'])) {
+        return safe_name_html((string)$s['hostname_html']);
+    }
+    foreach (['hostname', 'name'] as $k) {
+        if (!empty($s[$k])) {
+            return et_color((string)$s[$k]);
+        }
+    }
+    return h((string)($s['hostname_clean'] ?? $s['addr'] ?? ''));
+}
+
+/** "3h 05m" / "12m" / "40s" */
+function fmt_duration(int $sec): string
+{
+    $sec = max(0, $sec);
+    if ($sec >= 3600) {
+        return sprintf('%dh %02dm', intdiv($sec, 3600), intdiv($sec % 3600, 60));
+    }
+    if ($sec >= 60) {
+        return intdiv($sec, 60) . 'm';
+    }
+    return $sec . 's';
 }
