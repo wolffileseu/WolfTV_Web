@@ -444,3 +444,18 @@ td.mono, th, .stat .v .mono{overflow-wrap:normal}
   .airpill .dot{margin:0}
 }
 @media(prefers-reduced-motion:reduce){ .side, .scrim{transition:none} .camdot.s-live{animation:none} }
+
+/* camera angles: multiview */
+.anglegrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px}
+.angle{border:1px solid var(--line); border-radius:10px; padding:10px; background:rgba(255,255,255,.015)}
+.angle.is-air{border-color:var(--live); box-shadow:0 0 0 1px var(--live) inset}
+.angle.is-pip{border-color:var(--brand-dim)}
+.ashot{position:relative; aspect-ratio:16/9; background:#000; border-radius:6px; overflow:hidden; margin-bottom:8px}
+.ashot img{width:100%; height:100%; object-fit:cover; display:block}
+.ashot img:not([src]){visibility:hidden}
+.anum{position:absolute; left:8px; top:6px; font:700 13px/1 var(--mono); color:#fff; background:rgba(0,0,0,.55); padding:3px 7px; border-radius:5px}
+.ameta{display:flex; align-items:center; gap:8px; margin-bottom:8px; min-height:24px; overflow:hidden; white-space:nowrap}
+.afollow{overflow:hidden; text-overflow:ellipsis}
+.angle .btnrow select{flex:1; min-width:0}
+.anglecfg{display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center}
+.anglecfg label{display:flex; align-items:center; gap:8px}

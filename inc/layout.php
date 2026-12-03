@@ -28,6 +28,7 @@ function nav_groups(): array
         ],
         'Show' => [
             'Director' => ['director.php', 'operator', 'director'],
+            'Angles'   => ['angles.php',   'operator', 'angles'],
             'Replay'   => ['replay.php',   'operator', 'replay'],
             'Rotation' => ['rotation.php', 'operator', 'rotation'],
             'Events'   => ['events.php',   'operator', 'events'],
@@ -67,6 +68,7 @@ function icon(string $name, int $size = 18): string
         'players'  => '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14c2 .7 3 3 3 6"/>',
         'chat'     => '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
         'director' => '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>',
+        'angles'   => '<rect x="2.5" y="4" width="8.5" height="7" rx="1.5"/><rect x="13" y="4" width="8.5" height="7" rx="1.5"/><rect x="2.5" y="13" width="8.5" height="7" rx="1.5"/><rect x="13" y="13" width="8.5" height="7" rx="1.5"/>',
         'replay'   => '<path d="M4 4v5h5"/><path d="M4.6 15a8 8 0 1 0 1.8-8.3L4 9"/><path d="M11 9v4l3 2"/>',
         'rotation' => '<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>',
         'events'   => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/>',

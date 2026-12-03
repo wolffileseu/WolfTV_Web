@@ -26,6 +26,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Watch** (`watch.php`) | public | the Twitch stream next to the merged chat; visitors pick a name and write into the game; during a viewer vote the choices with live counts — one click votes |
 | **Replay** | operator | switch scenes (live / replay / standby), air a highlight from a recorded demo |
 | **Director** | operator | auto-replay on/off, candidates, live tuning (fields come from the agent) |
+| **Angles** | operator | camera angles of one broadcast: every angle small (multiview), *On air* (hard cut), picture in picture, point an angle at a player; settings (how many cameras — admin, director cuts, picture in picture corner/size) — see [Camera angles](#camera-angles) |
 | **Rotation** | operator | optional whitelist the automatic rotation picks from; **viewer vote** (on/off, how long, how many choices, *Vote now*, the open vote and the last results): before a rotation the viewers choose the next server with `!vote 2` in the Twitch chat or on the watch page; chat into the game on/off per server |
 | **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
 | **Events** | operator | schedule servers the broadcast joins around a time window |
@@ -36,8 +37,8 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Settings** | admin | users and roles, cameras, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
 **Menu and layout** — the menu is a sidebar grouped by task: *Live*
-(Control, Preview, Feed, Players, Chat), *Show* (Director, Replay, Rotation,
-Events, Overlay), *Insights* (Stats, Log), *Admin* (System, Backup,
+(Control, Preview, Feed, Players, Chat), *Show* (Director, Angles, Replay,
+Rotation, Events, Overlay), *Insights* (Stats, Log), *Admin* (System, Backup,
 Settings); with several cameras they are listed on top with a live dot each
 (red = on air, green = ET running, ring = agent offline). The page bar shows
 the page, its group and camera, an on-air badge of the current camera
@@ -65,6 +66,24 @@ inline, the others as `php tick.php --cam=N` in parallel, each with its own
 lock. Deleting a camera removes its events, statistics and settings, not the
 agent. Schema v5 adds the `cameras` table and a `camera` column to events,
 statistics, votes and web chat.
+
+<a id="camera-angles"></a>**Camera angles** — one broadcast, several cameras
+on the same server (agent 1.11+). *Several cameras* above are separate
+broadcasts; angles are extra ET spectators the agent of *one* camera starts
+next to its live ET, each following another player. On **Show → Angles**:
+the number of cameras (1 = off, up to 4; admin), *Director cuts* (the
+director cuts to the angle already on the player it picks, or sends a free
+angle there and cuts when it arrived; the angles off air wait on the next
+hottest players), *Picture in picture* (a second angle small in a corner,
+20–45 % wide; *director shows a second hot player small* does it by itself).
+The multiview shows a still of every angle (refreshed one after the other),
+its state and player; *On air* cuts (the director keeps its hands off for
+`dir_min_sec`), *PiP* shows one small, the select points an angle at a
+player. With OBS each angle needs its own scene (`Live 2`, `Live 3`, `Live 4`
+with a window capture of `WolfTV-A2` …); picture in picture needs the agent's
+own stream on Linux. Each angle takes a player slot on the server and about
+as much CPU/GPU as the live ET. The settings live on the agent
+(`angles.json`), so they are part of the agent backup.
 
 **Automation** — `tick.php` runs every minute from cron. Priority: active
 event → manual hold → rotation every N hours (skipping the last N servers).
