@@ -139,8 +139,9 @@ $admin = role_at_least('admin');
   <p class="dim" style="margin-top:12px">Each angle is one more ET client on the
      stream PC (CPU/GPU, about 300 MB RAM each) and takes a player slot on the
      server. With OBS add one scene per angle (<code>Live 2</code>,
-     <code>Live 3</code>, … with a window capture of <code>WolfTV-A2</code>, …);
-     picture in picture needs the agent's own stream on Linux. Only angle 1 has
+     <code>Live 3</code>, … with a window capture of <code>WolfTV-A2</code>, …
+     plus the sound source and the overlay of <code>Live</code>); the agent puts the
+     picture in picture into the scene on air itself (agent v1.12+). Only angle 1 has
      sound.</p>
 </div>
 
@@ -163,7 +164,7 @@ function tile(a, d){
   const opts = ['<option value="">follow…</option>'].concat(players.filter(p => p.team === 'axis' || p.team === 'allies' || p.team === 1 || p.team === 2)
     .map(p => '<option value="' + (parseInt(p.slot, 10) || 0) + '"' + (p.slot === a.following_slot ? ' selected' : '') + '>' +
       esc(String(p.name || '').replace(/\^./g, '')) + '</option>')).join('');
-  const pipBtn = d.config.pip && !d.obs && !a.on_air
+  const pipBtn = d.config.pip && !a.on_air
     ? '<button class="sec" data-pip="' + (a.pip ? 0 : k) + '">' + (a.pip ? 'PiP off' : 'PiP') + '</button>' : '';
   return '<div class="angle' + (a.on_air ? ' is-air' : '') + (a.pip ? ' is-pip' : '') + '" data-k="' + k + '">' +
     '<div class="ashot"><img alt="" data-img="' + k + '"><span class="anum">' + k + '</span></div>' +
