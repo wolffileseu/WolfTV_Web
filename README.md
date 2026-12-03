@@ -26,7 +26,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Watch** (`watch.php`) | public | the Twitch stream next to the merged chat; visitors pick a name and write into the game |
 | **Replay** | operator | switch scenes (live / replay / standby), air a highlight from a recorded demo |
 | **Director** | operator | auto-replay on/off, candidates, live tuning (fields come from the agent) |
-| **Rotation** | operator | optional whitelist the automatic rotation picks from |
+| **Rotation** | operator | optional whitelist the automatic rotation picks from; chat into the game on/off per server |
 | **Overlay** | operator | OBS browser source (`overlay.php`): server, map, players, `/connect`, online stats, WolfTV badge — position, colours and visibility set here |
 | **Events** | operator | schedule servers the broadcast joins around a time window |
 | **Log** | viewer | the agent's log, streamed and colour-coded |
@@ -52,6 +52,14 @@ id (a keyed hash of the IP), never the IP itself. The agent sanitises every
 message (`;` and `"` can never reach the client's console) and paces them so
 the game server's flood protection is not triggered. Team chat is never
 shown on the public page.
+
+**Chat per server** — the Rotation page has a *chat on / chat off* switch for
+every listed server and for the server on air; servers never switched follow
+the default on the Chat page (allowed, or blocked = only servers switched on).
+On a server where it is off, the watch page shows *Chat into the game is
+switched off on this server* (reading goes on), Twitch `!say` gets a short
+reply in the Twitch chat (when the agent may post) and the agent refuses
+anything said into the game (`423`). Needs agent 1.3.1+.
 
 ## Requirements
 

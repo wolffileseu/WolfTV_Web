@@ -34,6 +34,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         redirect('rotation.php');
     }
+    if (($_POST['do'] ?? '') === 'chat_toggle') {
+        $addr = trim((string) ($_POST['addr'] ?? ''));
+        if (valid_addr($addr)) {
+            [$now, $err] = chat_server_toggle($addr);
+            activity('chat into the game ' . ($now ? 'ON' : 'OFF') . " for $addr by " . actor());
+            flash($err ? 'warn' : 'ok', "Chat on $addr: " . ($now ? 'on' : 'off')
+                . ($err ? ' (saved in the panel; agent: ' . $err . ')' : '.'));
+        }
+        redirect('rotation.php');
+    }
     if (($_POST['do'] ?? '') === 'add_current') {
         // convenience: append whatever is on air right now
         $st = state_get();
@@ -63,6 +73,18 @@ foreach (fetch_servers() as $s) {
     $live[$s['addr']] = $s;
 }
 $trackerErr = servers_error();
+$chatRules  = chat_server_rules();
+$onAir      = (string) (state_get()['server_addr'] ?? '');
+
+/** Chat on/off badge + toggle button for one server. */
+function chat_toggle_cell(string $addr, array $rules): string
+{
+    $on = chat_server_allowed($addr, $rules);
+    return '<form method="post" style="display:inline">' . csrf_field()
+         . '<input type="hidden" name="do" value="chat_toggle"><input type="hidden" name="addr" value="' . h($addr) . '">'
+         . '<button class="' . ($on ? 'sec' : 'danger') . '" title="Chat into the game on this server — click to switch">'
+          . ($on ? 'chat on' : 'chat off') . '</button></form>';
+}
 
 page_head('Rotation');
 ?>
@@ -97,7 +119,7 @@ page_head('Rotation');
        “add current” below while a good server is on air.</p>
   <?php else: ?>
     <table>
-      <thead><tr><th>Server</th><th>Address</th><th>Map</th><th>Players</th><th>State</th></tr></thead>
+      <thead><tr><th>Server</th><th>Address</th><th>Map</th><th>Players</th><th>State</th><th title="chat bridge: messages from the web / Twitch into the game">Chat</th></tr></thead>
       <tbody>
       <?php foreach ($list as $addr):
           $s = $live[$addr] ?? null; ?>
@@ -114,6 +136,7 @@ page_head('Rotation');
               elseif ((int)($s['current_players'] ?? 0) < $minP) { echo '<span class="badge">too empty</span>'; }
               else { echo '<span class="badge on">in pool</span>'; }
           ?></td>
+          <td><?= chat_toggle_cell($addr, $chatRules) ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
@@ -124,6 +147,25 @@ page_head('Rotation');
     <?= csrf_field() ?><input type="hidden" name="do" value="add_current">
     <button class="sec" type="submit">Add current server</button>
   </form>
+</div>
+
+<div class="card">
+  <h2>Chat per server</h2>
+  <p class="dim">Whether web visitors and Twitch (<code>!say</code>) may write into the game while the camera is on a
+     server. Switch it per server in the table above or here for the server on air. Servers you never switched follow
+     the default on the <a href="chat.php">Chat</a> page (now: <b><?= $chatRules['default'] === 'allow' ? 'allowed' : 'blocked' ?></b>).
+     When it is off, the watch page says so and Twitch users get a short reply.</p>
+  <?php if ($onAir !== ''): ?>
+    <p>On air: <span class="mono"><?= h($onAir) ?></span> &nbsp; <?= chat_toggle_cell($onAir, $chatRules) ?></p>
+  <?php else: ?>
+    <p class="dim">Nothing on air right now.</p>
+  <?php endif; ?>
+  <?php $extra = array_diff(array_merge($chatRules['allow'], $chatRules['block']), $list, [$onAir]); if ($extra): ?>
+    <p class="dim" style="margin-top:10px">Other servers with their own setting:</p>
+    <div class="btnrow" style="flex-wrap:wrap">
+      <?php foreach ($extra as $a): ?><span class="mono"><?= h($a) ?></span> <?= chat_toggle_cell($a, $chatRules) ?> &nbsp;<?php endforeach; ?>
+    </div>
+  <?php endif; ?>
 </div>
 <?php
 page_foot();

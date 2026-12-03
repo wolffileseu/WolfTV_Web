@@ -206,3 +206,60 @@ function chat_twitch_player(string $channel, bool $muted = false): string
     return 'https://player.twitch.tv/?channel=' . rawurlencode($channel) . '&parent=' . rawurlencode((string) $parent)
          . ($muted ? '&muted=true' : '');
 }
+
+/* ---- per-server switch (Rotation page) ---- */
+
+/** {default: allow|block, allow: [ip:port], block: [ip:port]} */
+function chat_server_rules(): array
+{
+    $j = json_decode((string) setting_get('chat.servers', ''), true);
+    $r = is_array($j) ? $j : [];
+    return [
+        'default' => ($r['default'] ?? 'allow') === 'block' ? 'block' : 'allow',
+        'allow'   => array_values(array_filter((array) ($r['allow'] ?? []), 'is_string')),
+        'block'   => array_values(array_filter((array) ($r['block'] ?? []), 'is_string')),
+    ];
+}
+
+function chat_server_allowed(string $addr, ?array $r = null): bool
+{
+    $r = $r ?? chat_server_rules();
+    if (in_array($addr, $r['block'], true)) {
+        return false;
+    }
+    if (in_array($addr, $r['allow'], true)) {
+        return true;
+    }
+    return $r['default'] === 'allow';
+}
+
+/** Store the rules and hand them to the agent. Returns an error or null. */
+function chat_server_rules_save(array $r): ?string
+{
+    $r['allow'] = array_values(array_unique($r['allow']));
+    $r['block'] = array_values(array_unique($r['block']));
+    setting_set('chat.servers', json_encode($r));
+    $res = agent('POST', '/chat/config', [
+        'server_default'  => $r['default'],
+        'allowed_servers' => $r['allow'],
+        'blocked_servers' => $r['block'],
+    ], 10);
+    @unlink(cache_dir() . '/' . md5('chat-feed') . '.json');
+    if ($err = agent_error($res)) {
+        return (int) ($res['_code'] ?? 0) === 404 ? 'agent too old for the chat bridge' : $err;
+    }
+    return null;
+}
+
+/** Flip chat into the game for one server. Returns [now allowed, error]. */
+function chat_server_toggle(string $addr): array
+{
+    $r = chat_server_rules();
+    $allowed = !chat_server_allowed($addr, $r);
+    $r['allow'] = array_values(array_diff($r['allow'], [$addr]));
+    $r['block'] = array_values(array_diff($r['block'], [$addr]));
+    if ($allowed !== ($r['default'] === 'allow')) {   // differs from the default: list it
+        $r[$allowed ? 'allow' : 'block'][] = $addr;
+    }
+    return [$allowed, chat_server_rules_save($r)];
+}

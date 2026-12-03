@@ -34,6 +34,7 @@ if (($_GET['chat'] ?? '') === '1') {
         'reset'    => $since === 0,
         'messages' => chat_public_messages($feed, $since, (bool) $ws['show_twitch']),
         'can_send' => $ws['send'] && !empty($feed['web_to_et']),
+        'server_chat' => !isset($feed['server_chat']) || !empty($feed['server_chat']),
         'max_len'  => (int) ($feed['max_len'] ?? 100),
     ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
@@ -88,6 +89,7 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
 #form .row input { flex: 1; }
 #form .hint { font-size: 11px; color: var(--dim); min-height: 14px; }
 #form .hint.err { color: var(--live, #ff4a3d); }
+#form .off { font-size: 12px; color: var(--warn, #e5a83b); background: rgba(229,168,59,.08); border: 1px solid rgba(229,168,59,.35); border-radius: 6px; padding: 7px 9px; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 @media (max-width: 900px) {
   .wgrid { grid-template-columns: 1fr; }
@@ -124,6 +126,7 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
       </div>
       <input class="hp" id="website" tabindex="-1" aria-hidden="true">
       <div class="hint" id="hint">Messages appear in the game as <b>[Web] name: text</b>. Be nice.</div>
+      <div class="off" id="off" hidden>Chat into the game is switched off on this server — you can still read along.</div>
     </form>
   </aside>
 </div>
@@ -161,8 +164,12 @@ async function load() {
   (r.messages || []).forEach(addMsg);
   seq = r.seq;
   first = false;
-  st.textContent = r.can_send ? 'live' : 'read only';
+  st.textContent = !r.can_send ? 'read only' : (r.server_chat ? 'live' : 'chat off on this server');
   form.hidden = !r.can_send;
+  const off = !r.server_chat;
+  document.getElementById('off').hidden = !off;
+  hint.hidden = off;
+  nameEl.disabled = textEl.disabled = document.getElementById('send').disabled = off;
   if (r.max_len) textEl.maxLength = Math.min(200, r.max_len);
 }
 poll(load, 3000);

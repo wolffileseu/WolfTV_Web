@@ -25,7 +25,8 @@ if (($_GET['ajax'] ?? '') === 'feed') {
             'server' => h((string) ($m['server'] ?? '')),
         ];
     }
-    json_out(['messages' => $out, 'twitch' => $f['twitch'] ?? null, 'enabled' => !empty($f['enabled'])]);
+    json_out(['messages' => $out, 'twitch' => $f['twitch'] ?? null, 'enabled' => !empty($f['enabled']),
+              'server' => (string) ($f['server'] ?? ''), 'server_chat' => !isset($f['server_chat']) || !empty($f['server_chat'])]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -56,6 +57,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'max_len'             => (int) ($_POST['max_len'] ?? 100),
                 'blocked_words'       => $words,
             ];
+            $rules = chat_server_rules();
+            $rules['default'] = ($_POST['server_default'] ?? 'allow') === 'block' ? 'block' : 'allow';
+            setting_set('chat.servers', json_encode($rules));
+            $agentCfg += ['server_default' => $rules['default'], 'allowed_servers' => $rules['allow'], 'blocked_servers' => $rules['block']];
             $r = agent('POST', '/chat/config', $agentCfg, 10);
             if ($err = agent_error($r)) {
                 flash('warn', 'Panel settings saved, but the agent did not take its part: '
@@ -135,6 +140,7 @@ page_head('Chat');
   <?php endif; ?>
   <table class="kv"><tbody>
     <tr><th>Bridge</th><td id="bstate" class="mono">…</td></tr>
+    <tr><th>Current server</th><td id="sstate" class="mono">…</td></tr>
     <tr><th>Twitch chat</th><td id="tstate" class="mono">…</td></tr>
   </tbody></table>
 </div>
@@ -162,6 +168,11 @@ page_head('Chat');
         <input type="number" name="say_interval" min="1" max="60" step="0.5" value="<?= h((string) (((int) ($ac['say_interval_ms'] ?? 2500)) / 1000)) ?>"<?= $dis ?>></label>
       <label>Max message length
         <input type="number" name="max_len" min="10" max="120" value="<?= (int) ($ac['max_len'] ?? 100) ?>"<?= $dis ?>></label>
+      <label>Servers without their own setting <span class="dim">(switch per server on the <a href="rotation.php">Rotation</a> page)</span>
+        <select name="server_default"<?= $dis ?>>
+          <option value="allow"<?= chat_server_rules()['default'] === 'allow' ? ' selected' : '' ?>>chat allowed</option>
+          <option value="block"<?= chat_server_rules()['default'] === 'block' ? ' selected' : '' ?>>chat blocked (only servers switched on)</option>
+        </select></label>
       <label>Blocked words <span class="dim">(one per line; a message containing one is dropped)</span>
         <textarea name="blocked_words" rows="4"<?= $dis ?>><?= h(implode("\n", (array) ($ac['blocked_words'] ?? []))) ?></textarea></label>
     </div>
@@ -257,6 +268,9 @@ async function loadFeed() {
   const r = await getJSON('chat.php?ajax=feed');
   if (r.error) { feed.innerHTML = '<span class="err">' + esc(r.error) + '</span>'; bstate.textContent = '—'; tstate.textContent = '—'; return; }
   bstate.innerHTML = r.enabled ? '<span class="badge on">on</span>' : '<span class="badge">off</span> nothing is said into the game';
+  document.getElementById('sstate').innerHTML = !r.server ? '<span class="dim">not on a server</span>'
+    : esc(r.server) + ' ' + (r.server_chat ? '<span class="badge on">chat on</span>' : '<span class="badge warn">chat off</span>')
+      + ' <a href="rotation.php" class="dim">switch per server</a>';
   const t = r.twitch || {};
   tstate.innerHTML = t.connected
     ? '<span class="badge on">#' + esc(t.channel) + '</span> as ' + esc(t.nick) + (t.can_write ? ' · can post' : ' · read only') + (t.note ? ' <span class="dim">— ' + esc(t.note) + '</span>' : '')
