@@ -47,7 +47,7 @@ $tok = overlay_token();
 $scheme = is_https() ? 'https' : 'http';
 $dir    = rtrim(dirname($_SERVER['PHP_SELF']), '/');
 $overlayUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? '') . $dir . '/overlay.php'
-            . ($tok !== '' ? '?token=' . rawurlencode($tok) : '');
+            . ($tok !== '' ? '?token=' . rawurlencode($tok) : '') . cam_param($tok !== '' ? '&' : '?');
 
 page_head('Overlay');
 ?>

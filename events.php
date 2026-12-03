@@ -24,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sid = $row && isset($row['id']) ? (int)$row['id'] : null;
             }
             db_insert('events', [
+                'camera'    => cam_id(),
                 'title'     => mb_substr($title, 0, 160),
                 'addr'      => $addr,
                 'server_id' => $sid,
@@ -36,8 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (($_POST['do'] ?? '') === 'del') {
         $id = (int)($_POST['id'] ?? 0);
-        $t  = qv('SELECT title FROM events WHERE id = ?', [$id]);
-        q('DELETE FROM events WHERE id = ?', [$id]);
+        $t  = qv('SELECT title FROM events WHERE id = ? AND camera = ?', [$id, cam_id()]);
+        q('DELETE FROM events WHERE id = ? AND camera = ?', [$id, cam_id()]);
         activity('event deleted by ' . actor() . ': ' . ($t ?? "#$id"));
     }
     redirect('events.php');

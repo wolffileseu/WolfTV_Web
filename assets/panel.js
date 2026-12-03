@@ -1,3 +1,27 @@
+// Several cameras: every request and form of this page goes to the camera the
+// page shows (meta cam), even when another tab switched the session's camera.
+(() => {
+  const cam = document.querySelector('meta[name="cam"]')?.content;
+  if (!cam) return;
+  const withCam = u => {
+    try {
+      const url = new URL(u, location.href);
+      if (url.origin !== location.origin || url.searchParams.has('cam')) return u;
+      url.searchParams.set('cam', cam);
+      return url.pathname + url.search + url.hash;
+    } catch (e) { return u; }
+  };
+  const f = window.fetch.bind(window);
+  window.fetch = (u, o) => f(typeof u === 'string' ? withCam(u) : u, o);
+  document.addEventListener('submit', e => {
+    const form = e.target;
+    if (form.classList?.contains('camform') || form.querySelector('input[name="cam"]')) return;
+    const i = document.createElement('input');
+    i.type = 'hidden'; i.name = 'cam'; i.value = cam;
+    form.appendChild(i);
+  }, true);
+})();
+
 /* WolfTV Panel — shared browser helpers (loaded on every page). */
 'use strict';
 

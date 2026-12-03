@@ -332,3 +332,36 @@ td.mono, th, .stat .v .mono{overflow-wrap:normal}
   .statusgrid{grid-template-columns:1fr}
   body.navopen .mainnav{grid-template-columns:1fr 1fr}
 }
+
+/* camera switcher (several cameras): own column on a PC, own row on a phone */
+.topbar:has(.camform){grid-template-columns:auto 1fr auto auto}
+.camform{display:flex; align-items:center; gap:6px}
+.camlabel{font:600 9px/1 var(--mono); letter-spacing:1.5px; text-transform:uppercase; color:var(--dim)}
+.camform select{padding:5px 8px; font:600 13px var(--sans); border-color:var(--brand-dim); max-width:180px}
+@media(max-width:720px){
+  .topbar:has(.camform){grid-template-columns:auto 1fr auto}
+  .camform{grid-column:1 / -1; order:4; padding-bottom:4px}
+  .camlabel{display:block}
+  .camform select{flex:1; max-width:none; font-size:16px; padding:8px 10px; min-height:40px}
+}
+
+/* Settings -> Cameras */
+.camlist{display:grid; gap:8px; margin:12px 0}
+.camrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 12px;
+  background:var(--panel-2); border:1px solid var(--line); border-radius:8px}
+.camno{color:var(--brand); font-weight:700}
+.camrow .btnrow, .camadd{flex-wrap:wrap}
+.camrow input:not([type=checkbox]), .camadd input{width:170px; min-width:0}
+@media(max-width:720px){
+  .camrow input:not([type=checkbox]), .camadd input{width:100%}
+  .camrow .btnrow, .camrow form{width:100%}
+}
+/* nav + camera switcher on one bar: tighter nav earlier */
+@media(max-width:1800px) and (min-width:721px){
+  .topbar:has(.camform) .mainnav a{padding:7px 8px; font-size:12.5px}
+  .topbar:has(.camform) .uname{display:none}
+}
+@media(max-width:1300px) and (min-width:721px){
+  .topbar:has(.camform) .camlabel{display:none}
+  .topbar:has(.camform) .camform select{max-width:120px}
+}

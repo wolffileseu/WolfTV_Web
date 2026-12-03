@@ -44,25 +44,25 @@ $dbErr = null;
 try {
     $tot = qa('SELECT COUNT(*) n, SUM(on_air) air, SUM(twitch_live = 1) live, AVG(CASE WHEN twitch_live = 1 THEN viewers END) avgv,
                      MAX(viewers) peak, SUM(CASE WHEN twitch_live = 1 THEN viewers ELSE 0 END) vmin, MIN(ts) first
-              FROM stats_samples WHERE ts >= ?', [$since])[0];
-    $peakAt = qa('SELECT ts, hostname, map FROM stats_samples WHERE ts >= ? AND viewers IS NOT NULL ORDER BY viewers DESC, ts DESC LIMIT 1', [$since])[0] ?? null;
+              FROM stats_samples WHERE camera = ? AND ts >= ?', [cam_id(), $since])[0];
+    $peakAt = qa('SELECT ts, hostname, map FROM stats_samples WHERE camera = ? AND ts >= ? AND viewers IS NOT NULL ORDER BY viewers DESC, ts DESC LIMIT 1', [cam_id(), $since])[0] ?? null;
     // chart buckets: hours for 24 h, days otherwise
     $fmt = $d <= 1 ? '%Y-%m-%d %H:00' : '%Y-%m-%d';
     $buckets = qa("SELECT DATE_FORMAT(ts, '$fmt') b, COUNT(*) n, SUM(on_air) air,
                          AVG(CASE WHEN twitch_live = 1 THEN viewers END) avgv, MAX(viewers) peak
-                  FROM stats_samples WHERE ts >= ? GROUP BY b ORDER BY b", [$since]);
+                  FROM stats_samples WHERE camera = ? AND ts >= ? GROUP BY b ORDER BY b", [cam_id(), $since]);
     $servers = qa("SELECT server_addr, MAX(hostname) hostname, COUNT(*) mins, AVG(CASE WHEN twitch_live = 1 THEN viewers END) avgv, MAX(viewers) peak
-                  FROM stats_samples WHERE ts >= ? AND on_air = 1 AND server_addr <> '' GROUP BY server_addr ORDER BY mins DESC LIMIT 15", [$since]);
+                  FROM stats_samples WHERE camera = ? AND ts >= ? AND on_air = 1 AND server_addr <> '' GROUP BY server_addr ORDER BY mins DESC LIMIT 15", [cam_id(), $since]);
     $maps = qa("SELECT map, COUNT(*) mins, AVG(CASE WHEN twitch_live = 1 THEN viewers END) avgv
-               FROM stats_samples WHERE ts >= ? AND on_air = 1 AND map <> '' GROUP BY map ORDER BY mins DESC LIMIT 15", [$since]);
-    $cam = qa("SELECT following p, COUNT(*) mins FROM stats_samples WHERE ts >= ? AND on_air = 1 AND following <> ''
-              GROUP BY following ORDER BY mins DESC LIMIT 15", [$since]);
-    $kills = qa('SELECT player p, SUM(kills) k FROM stats_kills WHERE day >= ? GROUP BY player ORDER BY k DESC LIMIT 15',
-               [date('Y-m-d', time() - $d * 86400)]);
+               FROM stats_samples WHERE camera = ? AND ts >= ? AND on_air = 1 AND map <> '' GROUP BY map ORDER BY mins DESC LIMIT 15", [cam_id(), $since]);
+    $cam = qa("SELECT following p, COUNT(*) mins FROM stats_samples WHERE camera = ? AND ts >= ? AND on_air = 1 AND following <> ''
+              GROUP BY following ORDER BY mins DESC LIMIT 15", [cam_id(), $since]);
+    $kills = qa('SELECT player p, SUM(kills) k FROM stats_kills WHERE camera = ? AND day >= ? GROUP BY player ORDER BY k DESC LIMIT 15',
+               [cam_id(), date('Y-m-d', time() - $d * 86400)]);
     $hlTop = qa("SELECT player p, COUNT(*) n, SUM(kind = 'multikill') mk, MAX(score) best FROM stats_highlights
-                WHERE at >= ? AND player <> '' GROUP BY player ORDER BY n DESC, best DESC LIMIT 15", [$since]);
-    $hlRecent = qa('SELECT at, kind, label, map, score FROM stats_highlights WHERE at >= ? ORDER BY score DESC, at DESC LIMIT 15', [$since]);
-    $votes = qa('SELECT started_at, total, winner_label, result FROM votes WHERE started_at >= ? ORDER BY started_at DESC LIMIT 10', [$since]);
+                WHERE camera = ? AND at >= ? AND player <> '' GROUP BY player ORDER BY n DESC, best DESC LIMIT 15", [cam_id(), $since]);
+    $hlRecent = qa('SELECT at, kind, label, map, score FROM stats_highlights WHERE camera = ? AND at >= ? ORDER BY score DESC, at DESC LIMIT 15', [cam_id(), $since]);
+    $votes = qa('SELECT started_at, total, winner_label, result FROM votes WHERE camera = ? AND started_at >= ? ORDER BY started_at DESC LIMIT 10', [cam_id(), $since]);
 } catch (Throwable $e) {
     $dbErr = $e->getMessage();
 }

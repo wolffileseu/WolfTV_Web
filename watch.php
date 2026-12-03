@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
+cam_init_public();   // ?cam=N (never the session)
 
 /*
  * Public watch page: the Twitch stream plus the merged chat of the game, this
@@ -89,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$channel = trim((string) cfg('twitch.channel', ''));
+$channel = cam_twitch();
 $player  = chat_twitch_player($channel);
 send_page_headers();
 ?><!DOCTYPE html>
@@ -195,6 +196,7 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
   </aside>
 </div>
 <script>
+const WATCH = <?= json_encode('watch.php' . cam_param()) ?>;
 const TOKEN = <?= json_encode(chat_form_token()) ?>;
 const msgs = document.getElementById('msgs'), st = document.getElementById('st');
 const form = document.getElementById('form'), hint = document.getElementById('hint');
@@ -222,7 +224,7 @@ function addMsg(m) {
 }
 
 async function load() {
-  const r = await getJSON('watch.php?chat=1&since=' + seq);
+  const r = await getJSON(WATCH + (WATCH.includes('?') ? '&' : '?') + 'chat=1&since=' + seq);
   if (!r.ok) { st.textContent = 'chat offline'; form.hidden = true; return; }
   if (r.reset && seq !== 0) { msgs.innerHTML = ''; }
   (r.messages || []).forEach(addMsg);
@@ -244,7 +246,7 @@ let myVote = JSON.parse(localStorage.getItem('wtv-vote') || '{}');
 function fmtLeft(s) { return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + ' s'; }
 async function loadVote() {
   let v;
-  try { v = await getJSON('watch.php?vote=1'); } catch (e) { return; }
+  try { v = await getJSON(WATCH + (WATCH.includes('?') ? '&' : '?') + 'vote=1'); } catch (e) { return; }
   if (!v.options || (!v.open && v.closed_ago > 300)) { voteEl.hidden = true; return; }
   voteEl.hidden = false;
   const total = Math.max(1, v.total);
@@ -258,7 +260,7 @@ async function loadVote() {
 async function castVote(id, n) {
   const fd = new FormData(); fd.append('vote', n); fd.append('t', TOKEN);
   let r;
-  try { r = await (await fetch('watch.php', {method: 'POST', body: fd})).json(); } catch (e) { r = {ok: false, msg: 'network error'}; }
+  try { r = await (await fetch(WATCH, {method: 'POST', body: fd})).json(); } catch (e) { r = {ok: false, msg: 'network error'}; }
   if (r.ok) { myVote = {id: id, n: n}; localStorage.setItem('wtv-vote', JSON.stringify(myVote)); }
   await loadVote();
   const vh = document.getElementById('vh'); if (vh) { vh.textContent = r.msg || ''; vh.style.color = r.ok ? '' : 'var(--live, #ff4a3d)'; }
@@ -277,7 +279,7 @@ form.addEventListener('submit', async e => {
   fd.append('name', name); fd.append('text', text); fd.append('t', TOKEN);
   fd.append('website', document.getElementById('website').value);
   let r;
-  try { r = await (await fetch('watch.php', {method: 'POST', body: fd})).json(); } catch (e) { r = {ok: false, msg: 'network error'}; }
+  try { r = await (await fetch(WATCH, {method: 'POST', body: fd})).json(); } catch (e) { r = {ok: false, msg: 'network error'}; }
   btn.disabled = false;
   hint.className = 'hint' + (r.ok ? '' : ' err');
   hint.textContent = r.msg || '';

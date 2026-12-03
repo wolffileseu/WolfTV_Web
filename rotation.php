@@ -181,14 +181,14 @@ $vOld = (int) ($vst['_code'] ?? 0) === 404;
 $vErr = $vOld ? null : agent_error($vst);
 $past = [];
 try {
-    $past = db()->query('SELECT started_at, total, winner_label, result FROM votes ORDER BY started_at DESC LIMIT 5')->fetchAll();
+    $past = qa('SELECT started_at, total, winner_label, result FROM votes WHERE camera = ? ORDER BY started_at DESC LIMIT 5', [cam_id()]);
 } catch (Throwable $e) {
 }
 ?>
 <div class="card" id="vote">
   <h2>Viewer vote</h2>
   <p class="dim">Before the rotation is due, the viewers choose the next server: the agent posts the choices in the
-     Twitch chat, viewers answer with <code>!vote 2</code> (or click on the public <a href="watch.php">watch page</a>),
+     Twitch chat, viewers answer with <code>!vote 2</code> (or click on the public <a href="watch.php<?= cam_param() ?>">watch page</a>),
      and the stream switches to the winner. Choices: the fullest servers of the rotation pool, recently shown ones last.
      A tie goes to the fuller server; no votes = the first choice. Needs the chat bridge with a Twitch channel
      (<a href="chat.php">Chat</a>) and agent v1.9+.</p>

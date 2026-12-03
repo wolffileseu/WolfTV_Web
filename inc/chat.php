@@ -168,8 +168,8 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
     $r = agent('POST', '/chat/say', ['source' => 'web', 'name' => $clean, 'text' => $text], 8);
     $err = agent_error($r);
     try {
-        q('INSERT INTO chat_web (name, text, ip_id, result) VALUES (?, ?, ?, ?)',
-          [$clean, mb_substr($text, 0, 255), $ip, $err ? mb_substr($err, 0, 64) : 'ok']);
+        q('INSERT INTO chat_web (camera, name, text, ip_id, result) VALUES (?, ?, ?, ?, ?)',
+          [cam_id(), $clean, mb_substr($text, 0, 255), $ip, $err ? mb_substr($err, 0, 64) : 'ok']);
     } catch (Throwable $e) {
     }
     if ($err) {

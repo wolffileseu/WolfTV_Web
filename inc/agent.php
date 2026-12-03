@@ -49,9 +49,9 @@ function agent(string $method, string $path, ?array $body = null, int $timeout =
 {
     return http_json(
         $method,
-        rtrim((string) cfg('agent.url'), '/') . $path,
+        rtrim(cam()['url'], '/') . $path,
         $body,
-        ['Authorization: Bearer ' . cfg('agent.token')],
+        ['Authorization: Bearer ' . cam()['token']],
         $timeout
     );
 }

@@ -33,7 +33,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Log** | viewer | the agent's log, streamed and colour-coded |
 | **System** | admin | panel version and one-click panel update; **Stream target** (Twitch / YouTube / Kick / any RTMP(S) server + stream key; the key stays on the agent and is never shown again; without OBS the stream switches over live, with OBS it is written into OBS); **Stream quality** (resolution 480p–2160p, fps, bitrate, encoder auto/x264/NVENC/VA-API/QuickSync/AMF, GPU rendering, detected hardware, and without OBS the built-in text overlay / logo and what is on air — applied live by the agent); **Connect with Twitch** (client ID/secret + one-click login, applied live by the agent); agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
 | **Backup** | admin | backup / restore of the panel database and the agent's settings in one zip; nightly backups (keep the last N); download, upload, restore — see [Backup and restore](#backup-and-restore) |
-| **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
+| **Settings** | admin | users and roles, cameras, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
 **PC and phone** — wide screens (1500 px+) get a wider page, and the long
 pages (System, Settings, Chat, Rotation, Director) lay their cards out in two
@@ -42,6 +42,23 @@ and opens all pages as a grid; label/value tables stack, data tables scroll
 sideways, inputs are 16 px (no zoom-in on iOS) and buttons are touch-sized.
 The watch page keeps the player at the top and lets the chat fill the rest of
 the screen.
+
+**Several cameras** — one panel can drive several agents (*Settings →
+Cameras*): another PC, another Docker container, another channel. Camera 1
+is the agent of *Agent URL / token* and *Twitch channel*; add more with
+their URL, token and (optional) Twitch channel. With more than one camera a
+switcher appears in the top bar: every page shows and drives the chosen
+camera (remembered per browser session; each open tab keeps the camera it
+shows). Each camera has its own state, rotation pool, events, viewer vote,
+overlay layout, chat page settings, statistics and Twitch channel; users,
+configuration, chat bans, backups and updates are shared. Log lines of
+camera 2+ start with `[name]`. Public pages take `?cam=N`:
+`watch.php?cam=2`, `overlay.php?token=…&cam=2` (the Overlay page shows the
+URL of the current camera). The one cron line runs every camera: camera 1
+inline, the others as `php tick.php --cam=N` in parallel, each with its own
+lock. Deleting a camera removes its events, statistics and settings, not the
+agent. Schema v5 adds the `cameras` table and a `camera` column to events,
+statistics, votes and web chat.
 
 **Automation** — `tick.php` runs every minute from cron. Priority: active
 event → manual hold → rotation every N hours (skipping the last N servers).
@@ -136,7 +153,8 @@ The **Backup** page (admin) makes one zip of everything you set up:
   users, settings, chat, statistics, votes);
 - `agent/wolftv-agent-backup.tar.gz` — the agent's settings (`GET /backup`,
   agent v1.10+): `config.json`, stream target and quality, chat, Twitch link,
-  clips, own logo / standby picture;
+  clips, own logo / standby picture; `agent/cam-N.tar.gz` the same for every
+  further camera;
 - `manifest.json` — panel version, schema, time.
 
 Backups are stored in `data/panel-backups/` (denied to the web; Docker
@@ -152,7 +170,7 @@ Twitch tokens, stream key) — keep it safe.
   the current ones in one transaction (tables the backup lacks stay; this
   database's schema version stays; a backup from a newer panel is refused).
   Afterwards the users and passwords of the backup apply.
-- *agent's settings* — sent to the agent (`POST /backup/restore`); it keeps
+- *agent's settings* — sent to each camera's agent (`POST /backup/restore`); it keeps
   its own token and listen address, saves the files it replaces and restarts
   (ET keeps running). *including config.json* only for the same kind of
   machine (Windows and Linux/Docker paths differ).

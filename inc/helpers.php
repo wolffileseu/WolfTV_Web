@@ -76,14 +76,14 @@ function flash_take(): array
 
 function setting_get(string $key, $default = null)
 {
-    $v = qv('SELECT v FROM settings WHERE k = ?', [$key]);
+    $v = qv('SELECT v FROM settings WHERE k = ?', [cam_scoped_key($key)]);
     return $v === null ? $default : $v;
 }
 
 function setting_set(string $key, $value): void
 {
     q('INSERT INTO settings (k, v) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE v = VALUES(v)', [$key, (string)$value]);
+       ON DUPLICATE KEY UPDATE v = VALUES(v)', [cam_scoped_key($key), (string)$value]);
 }
 
 /** The panel's runtime state is a JSON blob in settings['state']. */
@@ -114,7 +114,7 @@ function state_set(array $st): void
 function activity(string $message, string $level = 'info'): void
 {
     try {
-        db_insert('activity_log', ['level' => $level, 'message' => mb_substr($message, 0, 500)]);
+        db_insert('activity_log', ['level' => $level, 'message' => mb_substr(cam_log_prefix() . $message, 0, 500)]);
     } catch (Throwable $e) {
         // logging must never break the app
     }

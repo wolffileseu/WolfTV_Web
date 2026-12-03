@@ -7,7 +7,7 @@
 declare(strict_types=1);
 
 define('WOLFTV_ROOT', dirname(__DIR__));
-define('WOLFTV_PANEL_VERSION', '1.8.0');
+define('WOLFTV_PANEL_VERSION', '1.9.0');
 
 // ---- config ------------------------------------------------------------
 $__cfgFile = WOLFTV_ROOT . '/config.php';
@@ -105,6 +105,7 @@ function is_https(): bool
 // ---- includes ----------------------------------------------------------
 require __DIR__ . '/db.php';
 require __DIR__ . '/helpers.php';
+require __DIR__ . '/cameras.php';
 require __DIR__ . '/auth.php';
 require __DIR__ . '/agent.php';
 require __DIR__ . '/servers.php';

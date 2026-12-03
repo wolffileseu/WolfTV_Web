@@ -437,7 +437,7 @@ $twSt = $down ? [] : agent_clean(agent('GET', '/twitch/status', null, 6));
   <h2>Agent</h2>
   <?php if ($down): ?>
     <p class="err">Agent: <?= h($downErr) ?></p>
-    <p class="dim">URL: <span class="mono"><?= h((string) cfg('agent.url')) ?></span> — check it under Settings.</p>
+    <p class="dim">URL: <span class="mono"><?= h(cam()['url']) ?></span> — check it under Settings<?= cam_id() > 1 ? ' → Cameras' : '' ?>.</p>
   <?php else: ?>
   <table class="kv"><tbody>
     <tr><th>Version</th><td class="mono"><?= h((string)($status['agent_version'] ?? '?')) ?>

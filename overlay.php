@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
+cam_init_public();   // ?cam=N (never the session)
 
 /*
  * Browser source for OBS. Not behind the panel login (OBS can't auth), so it
@@ -152,7 +153,7 @@ const CYCLE = <?= $oc['cycle'] ? 'true':'false' ?>;
 const CYCLE_EVERY = <?= $oc['cycle_every'] ?> * 1000;
 const CYCLE_SHOW = <?= $oc['cycle_show'] ?> * 1000;
 const CFG = '<?= $cfgHash ?>';
-const DATA_URL = 'overlay.php?data=1<?= $tok ?>&_=' ;
+const DATA_URL = 'overlay.php?data=1<?= $tok ?><?= cam_param('&') ?>&_=' ;
 const wrap = document.getElementById('wrap');
 const num = n => Number(n||0).toLocaleString('en-US');
 let hasData = false;

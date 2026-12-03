@@ -160,6 +160,20 @@ function db_migrations(): array
                KEY `idx_started` (`started_at`)
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ],
+        // v5: several cameras (agents) in one panel; per-camera rows
+        5 => [
+            "CREATE TABLE IF NOT EXISTS `cameras` (
+               `id`             SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
+               `name`           VARCHAR(40)  NOT NULL,
+               `agent_url`      VARCHAR(255) NOT NULL,
+               `agent_token`    VARCHAR(255) NOT NULL,
+               `twitch_channel` VARCHAR(64)  NOT NULL DEFAULT '',
+               `enabled`        TINYINT(1)   NOT NULL DEFAULT 1,
+               `created_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               PRIMARY KEY (`id`)
+             ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4",
+            'db_v5_camera_columns',
+        ],
     ];
 }
 
@@ -177,11 +191,32 @@ function db_install_schema(PDO $pdo): void
     }
     foreach (db_migrations() as $stmts) {
         foreach ($stmts as $stmt) {
-            $pdo->exec($stmt);
+            is_callable($stmt) ? $stmt($pdo) : $pdo->exec($stmt);
         }
     }
     $pdo->prepare("INSERT INTO settings (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
         ->execute([(string) db_schema_latest()]);
+}
+
+/** v5 migration: the camera column and keys on the per-broadcast tables (idempotent). */
+function db_v5_camera_columns(PDO $pdo): void
+{
+    $has = function (string $t, string $c) use ($pdo): bool {
+        return (bool) $pdo->query("SHOW COLUMNS FROM `$t` LIKE " . $pdo->quote($c))->fetch();
+    };
+    $alter = [
+        'events'           => 'ADD COLUMN `camera` SMALLINT UNSIGNED NOT NULL DEFAULT 1 AFTER `id`, ADD KEY `idx_camera` (`camera`, `starts_at`)',
+        'stats_samples'    => 'ADD COLUMN `camera` SMALLINT UNSIGNED NOT NULL DEFAULT 1 FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (`camera`, `ts`)',
+        'stats_kills'      => 'ADD COLUMN `camera` SMALLINT UNSIGNED NOT NULL DEFAULT 1 FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (`camera`, `day`, `player`)',
+        'stats_highlights' => 'ADD COLUMN `camera` SMALLINT UNSIGNED NOT NULL DEFAULT 1 AFTER `id`, DROP INDEX `uq_hl`, ADD UNIQUE KEY `uq_hl` (`camera`, `recv`, `kind`, `player`)',
+        'votes'            => 'ADD COLUMN `camera` SMALLINT UNSIGNED NOT NULL DEFAULT 1 FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (`camera`, `id`)',
+        'chat_web'         => 'ADD COLUMN `camera` SMALLINT UNSIGNED NOT NULL DEFAULT 1 AFTER `id`, ADD KEY `idx_camera` (`camera`, `created_at`)',
+    ];
+    foreach ($alter as $t => $sql) {
+        if (!$has($t, 'camera')) {
+            $pdo->exec("ALTER TABLE `$t` $sql");
+        }
+    }
 }
 
 function db_schema_latest(): int
@@ -206,7 +241,7 @@ function db_migrate(): void
             continue;
         }
         foreach ($stmts as $sql) {
-            db()->exec($sql);
+            is_callable($sql) ? $sql(db()) : db()->exec($sql);
         }
         q("INSERT INTO settings (k, v) VALUES ('schema_version', ?)
            ON DUPLICATE KEY UPDATE v = VALUES(v)", [(string) $ver]);

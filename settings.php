@@ -113,6 +113,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('ok', "Password for “{$name}” changed.");
         }
     }
+
+    // cameras: camera 1 = Agent URL / token below; more cameras = more agents
+    if ($act === 'cam_main') {
+        $n = trim((string) ($_POST['name'] ?? ''));
+        setting_set('camera.main_name', mb_substr($n !== '' ? $n : 'Main', 0, 40));
+        flash('ok', 'Camera 1 renamed.');
+        redirect('settings.php#cameras');
+    }
+    if ($act === 'cam_save') {
+        $err = cam_save($id, (string) ($_POST['name'] ?? ''), (string) ($_POST['url'] ?? ''), (string) ($_POST['token'] ?? ''),
+            (string) ($_POST['twitch'] ?? ''), !empty($_POST['enabled']));
+        if ($err) {
+            flash('error', "Camera not saved: $err.");
+        } else {
+            $all = cam_list(true);
+            $c = $id ? cam($id) : end($all);
+            $cs = cam_id();
+            cam_set((int) $c['id']);
+            $probe = agent('GET', '/status', null, 6);
+            cam_set($cs);
+            $perr = agent_error($probe);
+            activity(($id ? 'camera changed' : 'camera added') . ' by ' . actor() . ': ' . $c['name'] . ' (' . $c['url'] . ')');
+            flash($perr ? 'warn' : 'ok', 'Camera “' . $c['name'] . '” saved.' . ($perr ? " The agent does not answer yet: $perr" : ' The agent answers (' . ($probe['agent_version'] ?? $probe['version'] ?? 'ok') . ').'));
+        }
+        redirect('settings.php#cameras');
+    }
+    if ($act === 'cam_del') {
+        $c = cam($id);
+        if ($id > 1 && $c['id'] === $id) {
+            cam_delete($id);
+            if ((int) ($_SESSION['cam'] ?? 1) === $id) {
+                $_SESSION['cam'] = 1;
+            }
+            activity('camera deleted by ' . actor() . ': ' . $c['name']);
+            flash('ok', 'Camera “' . $c['name'] . '” and its events, statistics and settings deleted. The agent itself keeps running.');
+        }
+        redirect('settings.php#cameras');
+    }
     redirect('settings.php');
 }
 
@@ -123,13 +161,13 @@ function cfg_editable(): array
         'panel.timezone'                 => ['label' => 'Time zone',        'type' => 'text',   'hint' => 'for event times and logs, e.g. Europe/Luxembourg (blank = server default ' . ini_get('date.timezone') . ')'],
         'update.github_token'            => ['label' => 'GitHub token',     'type' => 'secret', 'hint' => 'only for panel updates from a private repository: fine-grained token, read access to contents (blank = keep)'],
         'update.repo'                    => ['label' => 'Update repository', 'type' => 'text',  'hint' => 'owner/name of the panel releases (default wolffileseu/WolfTV_Web)'],
-        'agent.url'                      => ['label' => 'Agent URL',        'type' => 'url',    'hint' => 'http://host:8788'],
+        'agent.url'                      => ['label' => 'Agent URL',        'type' => 'url',    'hint' => 'http://host:8788 (camera 1; more cameras under Cameras)'],
         'agent.token'                    => ['label' => 'Agent token',      'type' => 'secret', 'hint' => 'leave blank to keep the current token'],
         'servers.endpoint'               => ['label' => 'Server endpoint',  'type' => 'url',    'hint' => 'JSON list of ET servers'],
         'twitch.channel'                 => [
             'label' => 'Twitch channel',
             'type'  => 'text',
-            'hint'  => 'just the channel name (a full twitch.tv link is accepted too)',
+            'hint'  => 'just the channel name (a full twitch.tv link is accepted too); camera 1',
             // Be forgiving: people paste the URL. Keep the last path segment.
             'clean' => function (string $v): string {
                 $v = trim($v);
@@ -240,10 +278,53 @@ page_head('Settings');
   </form>
 </div>
 
+<div class="card" id="cameras">
+  <h2>Cameras</h2>
+  <p class="dim">Each camera is its own agent — another PC, another Docker container, another channel — with its own
+    rotation, events, overlay, chat, statistics and Twitch channel. The switcher at the top picks the camera every page
+    shows and drives. Camera 1 is the agent of <i>Agent URL / token</i> and <i>Twitch channel</i> below.
+    Public pages of camera N: <code>watch.php?cam=N</code>, overlay <code>overlay.php?…&amp;cam=N</code>.</p>
+  <div class="camlist">
+  <?php foreach (cam_list() as $c): ?>
+    <div class="camrow">
+      <span class="camno mono">#<?= (int) $c['id'] ?></span>
+      <?php if ($c['main']): ?>
+        <form method="post" class="btnrow"><?= csrf_field() ?><input type="hidden" name="do" value="cam_main">
+          <input name="name" value="<?= h($c['name']) ?>" maxlength="40" aria-label="name"><button class="sec">Rename</button></form>
+        <span class="mono dim"><?= h($c['url']) ?> · twitch <?= h($c['twitch'] ?: '—') ?> · from the configuration</span>
+      <?php else: ?>
+        <form method="post" class="btnrow"><?= csrf_field() ?><input type="hidden" name="do" value="cam_save"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+          <input name="name" value="<?= h($c['name']) ?>" maxlength="40" placeholder="name" aria-label="name" required>
+          <input name="url" value="<?= h($c['url']) ?>" placeholder="http://host:8788" aria-label="agent URL" required>
+          <input name="token" type="password" placeholder="token (unchanged)" aria-label="agent token" autocomplete="new-password">
+          <input name="twitch" value="<?= h($c['twitch']) ?>" placeholder="twitch channel" aria-label="Twitch channel">
+          <label><input type="checkbox" name="enabled" value="1"<?= $c['enabled'] ? ' checked' : '' ?>> on</label>
+          <button class="sec">Save</button>
+        </form>
+        <form method="post" onsubmit="return confirm('Delete camera <?= h(addslashes($c['name'])) ?> with its events, statistics and settings? The agent keeps running.')">
+          <?= csrf_field() ?><input type="hidden" name="do" value="cam_del"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><button class="danger">Delete</button></form>
+      <?php endif; ?>
+    </div>
+  <?php endforeach; ?>
+  </div>
+  <h3>Add a camera</h3>
+  <form method="post" class="btnrow camadd">
+    <?= csrf_field() ?><input type="hidden" name="do" value="cam_save"><input type="hidden" name="id" value="0"><input type="hidden" name="enabled" value="1">
+    <input name="name" placeholder="name, e.g. Cam 2" maxlength="40" required>
+    <input name="url" placeholder="http://host:8788" required>
+    <input name="token" type="password" placeholder="that agent's token" autocomplete="new-password" required>
+    <input name="twitch" placeholder="twitch channel (optional)">
+    <button>Add camera</button>
+  </form>
+  <p class="dim">The token is the <code>token</code> in that agent's <code>config.json</code>
+    (Docker: <code>docker compose exec wolftv cat /secrets/agent_token</code>).</p>
+</div>
+
 <div class="card">
   <h2>Automation cron</h2>
   <p class="dim">Runs events, hold expiry and the rotation. Add to crontab:</p>
   <pre>* * * * * php <?= h(WOLFTV_ROOT) ?>/tick.php</pre>
+  <p class="dim">One line for all cameras: it starts one run per camera.</p>
 </div>
 <?php
 page_foot();

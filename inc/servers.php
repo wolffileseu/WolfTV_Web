@@ -103,7 +103,7 @@ function pick_rotation_server(array $state): ?array
 function events_all(): array
 {
     return qa('SELECT id, title, addr, server_id, starts_at, ends_at
-               FROM events ORDER BY starts_at ASC');
+               FROM events WHERE camera = ? ORDER BY starts_at ASC', [cam_id()]);
 }
 
 /** Events that are still relevant (not ended more than the post window + $keepDays ago). */
@@ -111,7 +111,7 @@ function events_upcoming(int $keepDays = 7): array
 {
     $cut = date('Y-m-d H:i:s', time() - $keepDays * 86400);
     return qa('SELECT id, title, addr, server_id, starts_at, ends_at
-               FROM events WHERE ends_at >= ? ORDER BY starts_at ASC', [$cut]);
+               FROM events WHERE camera = ? AND ends_at >= ? ORDER BY starts_at ASC', [cam_id(), $cut]);
 }
 
 function event_active(int $now): ?array

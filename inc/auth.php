@@ -134,6 +134,7 @@ function require_login(): void
         render_login($GLOBALS['login_error'] ?? null);
         exit;
     }
+    cam_init_web();     // ?cam=N / the session's camera
 }
 
 /** True for fetch() calls that post JSON. */
@@ -155,4 +156,5 @@ function require_role(string $role): void
         page_foot();
         exit;
     }
+    cam_init_web();
 }

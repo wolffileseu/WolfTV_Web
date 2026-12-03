@@ -70,6 +70,7 @@ function page_head(string $title): void
     head_common($title);
     if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
         echo '<meta name="csrf" content="' . h(csrf_token()) . '">';
+        echo '<meta name="cam" content="' . cam_id() . '">';
     }
     echo '<script src="' . asset('assets/panel.js') . '"></script>';
     // long pages of independent cards flow into two columns on a wide screen
@@ -98,7 +99,18 @@ function page_head(string $title): void
            . '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">'
            . '<path d="M4 7h16M4 12h16M4 17h16"/></svg><span>' . h($curLabel) . '</span></button>';
         echo '<nav class="mainnav" id="mainnav">' . $links . '</nav>';
-        echo '<div class="userbox"><span class="uname">' . h($u['username'])
+        if (cam_multi()) {
+            // camera switcher: every page shows and drives the chosen camera
+            echo '<form class="camform" method="get" action="' . h($cur) . '"><label class="camlabel" for="camsel">cam</label>'
+               . '<select id="camsel" name="cam" onchange="this.form.submit()" title="Camera">';
+            foreach (cam_list() as $c) {
+                echo '<option value="' . (int) $c['id'] . '"' . ($c['id'] === cam_id() ? ' selected' : '') . '>'
+                   . h($c['name']) . ($c['enabled'] ? '' : ' (off)') . '</option>';
+            }
+            echo '</select><noscript><button>go</button></noscript></form>';
+        }
+        echo '<div class="userbox">';
+        echo '<span class="uname">' . h($u['username'])
            . '</span><span class="urole">' . h($u['role']) . '</span>';
         echo '<form class="logoutform" method="post" action="index.php">' . csrf_field()
            . '<input type="hidden" name="do" value="logout">'

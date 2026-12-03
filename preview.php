@@ -20,7 +20,7 @@ if (($_GET['ajax'] ?? '') === 'audio') {
 
 /* Proxy the agent's JPEG so the browser doesn't need the agent token. */
 if (($_GET['ajax'] ?? '') === 'image') {
-    $url = rtrim((string) cfg('agent.url'), '/') . '/preview?width=960';
+    $url = rtrim(cam()['url'], '/') . '/preview?width=960';
     if (($_GET['source'] ?? '') !== '') {
         $url .= '&source=' . rawurlencode(mb_substr((string) $_GET['source'], 0, 100));
     }
@@ -29,7 +29,7 @@ if (($_GET['ajax'] ?? '') === 'image') {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 8,
         CURLOPT_CONNECTTIMEOUT => 4,
-        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . cfg('agent.token')],
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . cam()['token']],
     ]);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -48,7 +48,7 @@ if (($_GET['ajax'] ?? '') === 'image') {
     exit;
 }
 
-$channel = trim((string) cfg('twitch.channel', ''));
+$channel = cam_twitch();
 // Twitch wants the bare host name as `parent` -- no port, no scheme
 $parent  = preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? ''));
 
@@ -107,7 +107,7 @@ function load(){
   const img = new Image();
   img.onload = () => { shot.src = img.src; pstate.textContent = new Date().toLocaleTimeString(); };
   img.onerror = () => { pstate.textContent = 'preview unavailable'; };
-  img.src = 'preview.php?ajax=image&t=' + Date.now();
+  img.src = 'preview.php?ajax=image&cam=<?= cam_id() ?>&t=' + Date.now();
 }
 
 function schedule(){

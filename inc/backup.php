@@ -6,6 +6,7 @@
  *   manifest.json                 panel version, schema, time, tables, agent part
  *   db/<table>.ndjson             every row of every panel table, one JSON object a line
  *   agent/wolftv-agent-backup.tar.gz   the agent's settings (GET /backup), optional
+ *   agent/cam-N.tar.gz                 the same for camera N (several cameras)
  *
  * Stored in data/panel-backups/ (the Docker package mounts it to ./backups on the
  * host); the tick makes one every night when switched on and keeps the last N.
@@ -56,8 +57,8 @@ function backup_tables(): array
 /** Raw agent call (non-JSON body / answer). [code, body, error] */
 function agent_raw(string $method, string $path, ?string $body = null, string $ctype = 'application/octet-stream', int $timeout = 60): array
 {
-    $ch = curl_init(rtrim((string) cfg('agent.url'), '/') . $path);
-    $h = ['Authorization: Bearer ' . cfg('agent.token'), 'User-Agent: WolfTV-Panel/' . WOLFTV_PANEL_VERSION];
+    $ch = curl_init(rtrim(cam()['url'], '/') . $path);
+    $h = ['Authorization: Bearer ' . cam()['token'], 'User-Agent: WolfTV-Panel/' . WOLFTV_PANEL_VERSION];
     if ($body !== null) {
         $h[] = 'Content-Type: ' . $ctype;
     }
@@ -104,6 +105,12 @@ function agent_raw_error(int $code, string $body): string
  * The database part never depends on the agent: an unreachable agent only
  * leaves its part out (agent_error says why).
  */
+/** Zip entry of a camera's agent archive (camera 1 keeps the pre-1.9 name). */
+function backup_agent_entry(int $cam): string
+{
+    return $cam === 1 ? 'agent/wolftv-agent-backup.tar.gz' : "agent/cam-$cam.tar.gz";
+}
+
 function backup_create(bool $withAgent, string $why): array
 {
     if (!class_exists('ZipArchive')) {
@@ -152,23 +159,36 @@ function backup_create(bool $withAgent, string $why): array
         return ['ok' => false, 'error' => 'database: ' . $e->getMessage()];
     }
 
+    // every camera's agent: camera 1 -> agent/wolftv-agent-backup.tar.gz, camera N -> agent/cam-N.tar.gz
     $agentOk = false;
     $agentErr = null;
+    $agentCams = [];
     if ($withAgent) {
-        [$code, $body, $err] = agent_raw('GET', '/backup', null, '', 60);
-        if ($err !== null) {
-            $agentErr = $err;
-        } elseif ($code !== 200 || substr($body, 0, 2) !== "\x1f\x8b") {
-            $agentErr = agent_raw_error($code, $body);
-        } else {
-            $zip->addFromString('agent/wolftv-agent-backup.tar.gz', $body);
-            $agentOk = true;
+        $keep = cam_id();
+        foreach (cam_list() as $c) {
+            if (!$c['enabled']) {
+                continue;
+            }
+            cam_set($c['id']);
+            [$code, $body, $err] = agent_raw('GET', '/backup', null, '', 60);
+            $label = cam_multi() ? $c['name'] . ': ' : '';
+            if ($err !== null) {
+                $agentErr = ($agentErr ? "$agentErr; " : '') . $label . $err;
+            } elseif ($code !== 200 || substr($body, 0, 2) !== "\x1f\x8b") {
+                $agentErr = ($agentErr ? "$agentErr; " : '') . $label . agent_raw_error($code, $body);
+            } else {
+                $zip->addFromString(backup_agent_entry($c['id']), $body);
+                $agentCams[] = $c['id'];
+                $agentOk = $agentOk || $c['id'] === 1;
+            }
         }
+        cam_set($keep);
+        $agentOk = $agentOk || $agentCams !== [];
     }
     $manifest = [
         'kind' => BACKUP_KIND, 'panel' => WOLFTV_PANEL_VERSION, 'schema' => db_schema_latest(),
         'created' => date('c'), 'why' => $why, 'tables' => $tables, 'agent' => $agentOk,
-        'agent_url' => (string) cfg('agent.url'),
+        'agent_url' => (string) cfg('agent.url'), 'agent_cameras' => $agentCams,
     ];
     $zip->addFromString('manifest.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     $ok = $zip->close();
@@ -294,19 +314,32 @@ function backup_restore(string $path, bool $db, bool $agent, bool $agentConfig):
         }
     }
     if ($agent) {
-        $tgz = $z->getFromName('agent/wolftv-agent-backup.tar.gz');
-        if ($tgz === false) {
-            $log[] = 'agent: the backup has no agent part';
-        } else {
+        $any = false;
+        $keep = cam_id();
+        cam_list(true);     // the restored database may have other cameras
+        foreach (cam_list() as $c) {
+            $tgz = $z->getFromName(backup_agent_entry($c['id']));
+            if ($tgz === false) {
+                continue;
+            }
+            $any = true;
+            $label = cam_multi() ? 'agent ' . $c['name'] : 'agent';
+            cam_set($c['id']);
             [$code, $body, $err] = agent_raw('POST', '/backup/restore' . ($agentConfig ? '' : '?config=0'), $tgz, 'application/gzip', 60);
             $j = json_decode($body, true);
-            if ($err !== null || $code !== 200 || !is_array($j) || empty($j['ok'])) {
+            if ($err === null && is_array($j) && str_contains((string) ($j['error'] ?? ''), 'nothing to restore')) {
+                $log[] = "$label: nothing to restore (that agent had only its config.json)";
+            } elseif ($err !== null || $code !== 200 || !is_array($j) || empty($j['ok'])) {
                 $ok = false;
-                $log[] = 'agent: ' . ($err ?? agent_raw_error($code, $body));
+                $log[] = "$label: " . ($err ?? agent_raw_error($code, $body));
             } else {
-                $log[] = 'agent: restored ' . implode(', ', (array) ($j['restored'] ?? [])) . ' — '
+                $log[] = "$label: restored " . implode(', ', (array) ($j['restored'] ?? [])) . ' — '
                     . (!empty($j['restarting']) ? 'the agent restarts (ET keeps running)' : (string) ($j['note'] ?? ''));
             }
+        }
+        cam_set($keep);
+        if (!$any) {
+            $log[] = 'agent: the backup has no agent part';
         }
     }
     $z->close();

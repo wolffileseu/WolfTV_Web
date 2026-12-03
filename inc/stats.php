@@ -30,9 +30,10 @@ function stats_record(int $now): void
     $live = isset($tw['live']) && !empty($tw['enabled']) ? (int) (bool) $tw['live'] : null;
     $following = (string) (($status['following'] ?? '') ?: ($t['following'] ?? ''));
 
-    db()->prepare('INSERT IGNORE INTO stats_samples (ts, on_air, twitch_live, viewers, server_addr, hostname, map, players, following)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    db()->prepare('INSERT IGNORE INTO stats_samples (camera, ts, on_air, twitch_live, viewers, server_addr, hostname, map, players, following)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([
+            cam_id(),
             date('Y-m-d H:i:00', $now),
             (int) (!empty($status['watchdog']) && !empty($status['streaming'])),
             $live,
@@ -71,12 +72,12 @@ function stats_events(): void
         }
     }
     if ($kills) {
-        $st = db()->prepare('INSERT INTO stats_kills (day, player, kills) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE kills = kills + VALUES(kills)');
+        $st = db()->prepare('INSERT INTO stats_kills (camera, day, player, kills) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE kills = kills + VALUES(kills)');
         foreach ($kills as $p => $n) {
-            $st->execute([date('Y-m-d'), $p, $n]);
+            $st->execute([cam_id(), date('Y-m-d'), $p, $n]);
         }
     }
-    $hl = db()->prepare('INSERT IGNORE INTO stats_highlights (at, recv, kind, player, score, label, map, server_addr) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $hl = db()->prepare('INSERT IGNORE INTO stats_highlights (camera, at, recv, kind, player, score, label, map, server_addr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     foreach ((array) ($res['highlights'] ?? []) as $h) {
         $recv = (int) ($h['recv'] ?? 0);
         if ($recv <= 0) {
@@ -86,7 +87,7 @@ function stats_events(): void
         if ($sec < time() - 86400) {
             continue;
         }
-        $hl->execute([date('Y-m-d H:i:s', $sec), $recv, mb_substr((string) ($h['kind'] ?? ''), 0, 24),
+        $hl->execute([cam_id(), date('Y-m-d H:i:s', $sec), $recv, mb_substr((string) ($h['kind'] ?? ''), 0, 24),
             mb_substr(et_plain((string) ($h['player'] ?? '')), 0, 64), (int) ($h['score'] ?? 0),
             mb_substr(stats_highlight_label($h), 0, 160), mb_substr((string) ($h['map'] ?? ''), 0, 64),
             mb_substr((string) ($h['server'] ?? ''), 0, 120)]);
@@ -186,8 +187,8 @@ function vote_tick(array $st, int $now, int $due): bool
                 $still = $s;
             }
         }
-        db()->prepare('REPLACE INTO votes (id, started_at, title, options, total, winner_label, winner_addr, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([(int) ($res['id'] ?? 0), date('Y-m-d H:i:s', (int) ($res['started'] ?? $now)), mb_substr((string) ($res['title'] ?? ''), 0, 120),
+        db()->prepare('REPLACE INTO votes (camera, id, started_at, title, options, total, winner_label, winner_addr, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([cam_id(), (int) ($res['id'] ?? 0), date('Y-m-d H:i:s', (int) ($res['started'] ?? $now)), mb_substr((string) ($res['title'] ?? ''), 0, 120),
                 json_encode($res['options'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $total,
                 mb_substr((string) ($w['label'] ?? ''), 0, 160), mb_substr($addr, 0, 120), $still ? 'switched' : 'winner offline']);
         if (!$still) {

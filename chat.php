@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('chat.php');
         case 'ban_ip':
         case 'ban_name':
-            $row = q1('SELECT name, ip_id FROM chat_web WHERE id = ?', [(int) ($_POST['id'] ?? 0)]);
+            $row = q1('SELECT name, ip_id FROM chat_web WHERE id = ? AND camera = ?', [(int) ($_POST['id'] ?? 0), cam_id()]);
             if ($row) {
                 if ($do === 'ban_ip') {
                     $bans['ips'][] = $row['ip_id'];
@@ -121,10 +121,10 @@ $ac   = $acErr ? [] : agent_clean($ac);
 $bans = chat_bans();
 $log  = [];
 try {
-    $log = qa('SELECT id, created_at, name, text, ip_id, result FROM chat_web ORDER BY id DESC LIMIT 60');
+    $log = qa('SELECT id, created_at, name, text, ip_id, result FROM chat_web WHERE camera = ? ORDER BY id DESC LIMIT 60', [cam_id()]);
 } catch (Throwable $e) {
 }
-$chan = (string) ($ac['twitch_channel'] ?? '') !== '' ? (string) $ac['twitch_channel'] : strtolower(trim((string) cfg('twitch.channel', '')));
+$chan = (string) ($ac['twitch_channel'] ?? '') !== '' ? (string) $ac['twitch_channel'] : cam_twitch();
 $isAdmin = role_at_least('admin');
 $dis = $isAdmin ? '' : ' disabled';
 $chk = fn($v) => $v ? ' checked' : '';
@@ -133,7 +133,7 @@ page_head('Chat');
 ?>
 <div class="card">
   <h2>Chat bridge</h2>
-  <p class="dim">Game chat, this panel's <a href="watch.php" target="_blank">public watch page</a> and the
+  <p class="dim">Game chat, this panel's <a href="watch.php<?= cam_param() ?>" target="_blank">public watch page</a> and the
      Twitch chat in one place. Viewers write into the game as <code>[Web] name: text</code>, Twitch users with
      <code><?= h((string) ($ac['twitch_command'] ?? '!say')) ?> text</code>. Needs WolfTV client 1.4+ and agent 1.3+.</p>
   <?php if ($acErr): ?>
