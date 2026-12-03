@@ -98,6 +98,19 @@ anything said into the game (`423`). Needs agent 1.3.1+.
 
 The installer refuses to run while `config.php` exists.
 
+## Docker
+
+`docker/Dockerfile` builds the panel (PHP 8.3 + Apache, `tick.php` every
+minute in the same container). It is part of the **complete WolfTV package**
+— panel, database and camera in one `docker-compose.yml`, see
+[wolffileseu/WolfTV `docker/`](https://github.com/wolffileseu/WolfTV/tree/main/docker).
+On the first start `install/docker-init.php` (CLI only) waits for the
+database, installs the schema, creates the admin (random password printed in
+the log unless `WOLFTV_ADMIN_PASSWORD` is set) and writes `config.php` from the
+environment (`DB_*`, `AGENT_URL`, `AGENT_TOKEN(_FILE)`, `TZ`, `TWITCH_CHANNEL`).
+The served copy has no `install/` folder; later panel updates come from
+*System → Install panel* as usual.
+
 ## Update
 
 The panel updates itself from its GitHub releases:

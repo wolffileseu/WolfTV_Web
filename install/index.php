@@ -180,24 +180,6 @@ function db_provision(array $db, string $adminUser, string $adminPass): array
 }
 
 /** Create / update the schema and record the version. */
-function db_install_schema(PDO $pdo): void
-{
-    $sql = (string) file_get_contents(__DIR__ . '/schema.sql');
-    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
-    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
-        $pdo->exec($stmt);
-    }
-    // the migration steps are idempotent: run them too, so an old database
-    // reused for a reinstall ends up complete
-    foreach (db_migrations() as $stmts) {
-        foreach ($stmts as $stmt) {
-            $pdo->exec($stmt);
-        }
-    }
-    $pdo->prepare("INSERT INTO settings (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
-        ->execute([(string) db_schema_latest()]);
-}
-
 /* ------------------------------------------------------------- connection tests */
 
 if (!is_file($cfgFile) && ($_POST['action'] ?? '') !== '' && str_starts_with((string) $_POST['action'], 'test_')) {

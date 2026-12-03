@@ -116,6 +116,27 @@ function db_migrations(): array
     ];
 }
 
+/**
+ * Fresh install: install/schema.sql plus every (idempotent) migration, so a
+ * reused old database ends up complete too. Used by the web installer and by
+ * install/docker-init.php.
+ */
+function db_install_schema(PDO $pdo): void
+{
+    $sql = (string) file_get_contents(dirname(__DIR__) . '/install/schema.sql');
+    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
+        $pdo->exec($stmt);
+    }
+    foreach (db_migrations() as $stmts) {
+        foreach ($stmts as $stmt) {
+            $pdo->exec($stmt);
+        }
+    }
+    $pdo->prepare("INSERT INTO settings (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
+        ->execute([(string) db_schema_latest()]);
+}
+
 function db_schema_latest(): int
 {
     return max(array_keys(db_migrations()));
