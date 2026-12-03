@@ -186,20 +186,34 @@ function cached(string $key, int $ttl, callable $fn)
 
 /* ---- ET text ---- */
 
-/** Render ET colour codes (^0-^9) as HTML spans. Escapes the raw text. */
+/**
+ * ET colour table, as in the engine (ET 2.55 / 2.60 / 2.60b and ET:Legacy):
+ * "^" + any printable character except "^" is a colour code, index
+ * (char - '0') & 31. ^0-^9 are softened for a dark page, dark entries lifted.
+ * Keep in sync with ET_COLORS in assets/panel.js.
+ */
+const ET_COLORS = ['#6b6b6b','#e0685a','#4bcf7a','#e8b53f','#4a9fd5','#4ad5d5','#b98cff','#e8e6dd','#e08a3c','#9c987f','#bfbfbf','#bfbfbf','#2e9e4f','#9e9e3a','#5a5ac8','#b04545','#a0601c','#ff991a','#1f9e9e','#a64ca6','#3a8fff','#9a4dff','#3399cc','#ccffcc','#1f8a55','#ff3355','#c43d3d','#b0521a','#cc9933','#a8a840','#ffffbf','#ffff80'];
+
+/**
+ * Render ET colour codes as HTML spans; escapes the raw text. ^* (ET:Legacy)
+ * resets to the default colour; "\n" (literal or real) becomes a space.
+ */
 function et_color(string $s): string
 {
     if ($s === '') return '';
-    $c = ['0'=>'#6b6b6b','1'=>'#e0685a','2'=>'#4bcf7a','3'=>'#e8b53f','4'=>'#4a9fd5',
-          '5'=>'#4ad5d5','6'=>'#b98cff','7'=>'#e8e6dd','8'=>'#e08a3c','9'=>'#9c987f'];
-    $out = ''; $cur = $c['7']; $buf = '';
+    $s = preg_replace('/\\\\n|\r?\n/', ' ', $s) ?? $s;
+    $def = ET_COLORS[7];
+    $out = ''; $cur = $def; $buf = '';
     $flush = function () use (&$out, &$buf, &$cur) {
-        if ($buf !== '') { $out .= '<span style="color:'.$cur.'">'.h($buf).'</span>'; $buf=''; }
+        if ($buf !== '') { $out .= '<span style="color:' . $cur . '">' . h($buf) . '</span>'; $buf = ''; }
     };
     for ($i = 0, $n = strlen($s); $i < $n; $i++) {
-        if ($s[$i] === '^' && $i+1 < $n && $s[$i+1] >= '0' && $s[$i+1] <= '9') {
-            $flush(); $cur = $c[$s[$i+1]]; $i++;
-        } else { $buf .= $s[$i]; }
+        if ($s[$i] === '^' && $i + 1 < $n) {
+            $c = ord($s[$i + 1]);
+            if ($s[$i + 1] === '*') { $flush(); $cur = $def; $i++; continue; }
+            if ($c > 32 && $c < 127 && $s[$i + 1] !== '^') { $flush(); $cur = ET_COLORS[($c - 48) & 31]; $i++; continue; }
+        }
+        $buf .= $s[$i];
     }
     $flush();
     return $out;

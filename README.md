@@ -84,6 +84,11 @@ except `db` and `security` can be overridden in **Settings** (stored in the
 | `automation.*` | rotation hours, manual hold minutes, event pre/post minutes, history size, min players |
 | `security.secure_cookies` | force the Secure cookie flag (HTTPS requests get it anyway) |
 
+Player names and server messages are shown with their in-game colours: all
+32 ET colour codes as the engine reads them (`^` + any printable character,
+index `(c - '0') & 31` — ET 2.55, 2.60, 2.60b and ET:Legacy, plus ET:Legacy's
+`^*` reset), not just `^0`–`^9`.
+
 Tracker responses are cached for 30–60 s (in the system temp dir) so the
 overlay, the pages and the cron share requests.
 
