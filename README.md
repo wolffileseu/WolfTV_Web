@@ -37,28 +37,40 @@ Only one tick runs at a time (a switch can take minutes).
 
 ## Requirements
 
-- PHP 8.1+ with `pdo_mysql` and `curl` (`gd` is not needed)
+- PHP 8.1+ with `pdo_mysql`, `curl` and `mbstring` (`gd` is not needed)
 - MySQL or MariaDB
 - A running [WolfTV agent](https://github.com/wolffileseu/WolfTV_Agent)
   (v1.2+ for the Agent page) reachable from the panel host
 
 ## Install
 
-1. Copy the files to a web-served directory (e.g. a vhost docroot).
-2. Make sure the directory is writable by the web server (so the installer
-   can write `config.php`), or create `config.php` from
-   `config.example.php` by hand.
-3. Open the site in a browser — you'll be sent to `install/`.
-4. Fill in the database, agent URL + token, and your admin account.
-5. **Delete the `install/` folder** (the panel reminds admins until you do).
-6. Add the automation cron:
+1. Copy the files to a web-served directory (e.g. a vhost docroot) and make
+   it writable for the web server, so the installer can write `config.php`.
+2. Open the site in a browser — you'll be sent to `install/`, a single page
+   with everything the panel needs:
+   - **Requirements** — PHP version and extensions, writable directory, HTTPS.
+   - **Database** — host, port, name, user, password, with *Test connection*.
+     Tick *Create the database and user for me* and enter a MySQL admin
+     account (e.g. `root`, used once, not stored) to have the installer create
+     both and grant the rights — for the host MySQL actually sees the panel as
+     (works for MySQL in Docker too).
+   - **Agent** — URL and token (*Generate one*, then put the same value into
+     the agent's `config.json`), with *Test agent*.
+   - **Server source & overlay** — server list endpoint (*Test server list*),
+     Wolffiles API, overlay template.
+   - **Panel** — time zone, Twitch channel, HTTPS-only cookies, automation.
+   - **Admin account**.
+3. *Install* creates the schema and the admin and writes `config.php` (mode
+   0640). If the directory isn't writable, the page shows the file to copy.
+4. The final page gives the cron line, checks whether protected files are
+   reachable from the web (with the nginx rules if they are), and deletes
+   `install/` with one click:
 
    ```
    * * * * * php /path/to/wolftv-panel/tick.php
    ```
 
-7. Under **Settings** set the time zone (event times are entered in it) and,
-   optionally, the Twitch channel.
+The installer refuses to run while `config.php` exists.
 
 ## Update
 

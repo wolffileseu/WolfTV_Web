@@ -7,7 +7,7 @@
 declare(strict_types=1);
 
 define('WOLFTV_ROOT', dirname(__DIR__));
-define('WOLFTV_PANEL_VERSION', '1.1.1');
+define('WOLFTV_PANEL_VERSION', '1.2.0');
 
 // ---- config ------------------------------------------------------------
 $__cfgFile = WOLFTV_ROOT . '/config.php';

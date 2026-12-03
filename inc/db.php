@@ -80,8 +80,8 @@ function db_insert(string $table, array $row): string
  * Schema migrations, applied automatically on the first request after an
  * update (the install/ folder is deleted after setup, so it can't do this).
  * Each step must be idempotent. Index = schema version it brings you to.
- * When adding one: also add it to install/schema.sql and bump the
- * schema_version the installer records (install/index.php).
+ * When adding one: also add it to install/schema.sql (the installer runs
+ * schema.sql plus all steps and records db_schema_latest()).
  */
 function db_migrations(): array
 {
