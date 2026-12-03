@@ -152,6 +152,59 @@ rsort($baks);
   <p class="dim" style="font-size:12px;margin:10px 0 0">From a shell: <code>sudo -u www-data php <?= h(WOLFTV_ROOT) ?>/update.php --install</code></p>
 </div>
 
+<?php
+$twRedirect = (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
+            . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/twitch-connect.php';
+$twSt = $down ? [] : agent_clean(agent('GET', '/twitch/status', null, 6));
+?>
+<div class="card" id="twitch-card">
+  <h2>Twitch</h2>
+  <?php if ($down): ?>
+    <p class="dim">The agent is offline.</p>
+  <?php else: ?>
+  <table class="kv"><tbody>
+    <tr><th>Connection</th><td class="mono"><?php
+      if (!empty($twSt['login'])) {
+          echo '<span class="badge on">' . h((string) $twSt['login']) . '</span> ';
+      }
+      echo !empty($twSt['authorized']) ? 'authorized' : (!empty($twSt['token_set']) ? 'token stored, not authorized yet' : '<span class="dim">not connected</span>');
+      $sc = (array) ($twSt['scopes'] ?? []);
+      if ($sc) {
+          echo ' <span class="dim">· ' . h(implode(' ', $sc)) . '</span>';
+          if (!in_array('chat:edit', $sc, true)) {
+              echo ' <span class="warn">· no chat posting — connect again</span>';
+          }
+      }
+    ?></td></tr>
+    <tr><th>Twitch app</th><td class="mono"><?= !empty($twSt['client_id_set'])
+        ? 'client ID ' . h(substr((string) ($twSt['client_id'] ?? ''), 0, 6)) . '… set' : '<span class="warn">no client ID / secret yet</span>' ?>
+      <?php if (!empty($twSt['token_set'])): ?><span class="dim">· token stored in <?= h((string) ($twSt['token_source'] ?? 'config.json')) ?></span><?php endif; ?></td></tr>
+  </tbody></table>
+
+  <form method="post" action="twitch-connect.php" style="margin-top:14px">
+    <?= csrf_field() ?><input type="hidden" name="do" value="start">
+    <button type="submit"<?= empty($twSt['client_id_set']) ? ' disabled' : '' ?>>Connect with Twitch</button>
+    <span class="dim" style="font-size:12px;margin-left:8px">log in as the <b>channel</b> account, click <i>Authorize</i> — that's all</span>
+  </form>
+
+  <details style="margin-top:14px"<?= empty($twSt['client_id_set']) ? ' open' : '' ?>>
+    <summary class="dim">Twitch app (client ID / secret) — once</summary>
+    <ol class="dim" style="font-size:13px;margin:10px 0">
+      <li>Open <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> → <i>Register Your Application</i> (or <i>Manage</i> your existing one).</li>
+      <li>Add these <b>OAuth Redirect URLs</b>: <code><?= h($twRedirect) ?></code> and <code>http://localhost:3000</code>. Category: <i>Broadcaster Suite</i>. Twitch only accepts <code>https://</code> here (or localhost).</li>
+      <li>Copy the <b>Client ID</b>, create a <b>Client Secret</b>, paste both below.</li>
+    </ol>
+    <form method="post" action="twitch-connect.php" class="btnrow" style="flex-wrap:wrap">
+      <?= csrf_field() ?><input type="hidden" name="do" value="app">
+      <input name="client_id" placeholder="Client ID" autocomplete="off" style="min-width:240px">
+      <input name="client_secret" type="password" placeholder="Client Secret" autocomplete="new-password" style="min-width:240px">
+      <button class="sec" type="submit">Save in the agent</button>
+    </form>
+  </details>
+  <p class="dim" style="font-size:12px;margin:12px 0 0">Alternative on the stream PC: type <code>twitch login</code> in the agent window.</p>
+  <?php endif; ?>
+</div>
+
 <div class="card" id="agent">
   <h2>Agent</h2>
   <?php if ($down): ?>
