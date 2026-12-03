@@ -7,6 +7,7 @@ RUN apt-get update \
  && docker-php-ext-install pdo_mysql zip \
  && rm -rf /var/lib/apt/lists/* \
  && a2enmod rewrite headers \
+ && printf 'upload_max_filesize = 512M\npost_max_size = 520M\nmemory_limit = 512M\nmax_execution_time = 600\n' > /usr/local/etc/php/conf.d/wolftv.ini \
  && printf '<Directory /var/www/html>\n  AllowOverride All\n</Directory>\nServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-enabled/wolftv.conf
 
 # the panel code; copied into the webroot volume on the first start, then the

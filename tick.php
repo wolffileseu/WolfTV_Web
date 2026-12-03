@@ -34,6 +34,13 @@ if ((int) date('i') === 17) {
     }
 }
 
+// nightly backup (System -> Backup), 04:27 when switched on
+try {
+    backup_tick();
+} catch (Throwable $e) {
+    error_log('wolftv backup: ' . $e->getMessage());
+}
+
 $now = time();
 $st  = state_get();
 

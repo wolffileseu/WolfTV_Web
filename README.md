@@ -32,6 +32,7 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **Stats** | viewer | 24 h / 7 / 30 / 90 days: air time, uptime, Twitch live time, average / peak viewers, hours watched, viewers per hour/day; servers and maps by air time (with their average viewers), players on camera, top fraggers, highlight makers, best moments, viewer votes; **Twitch clips** made automatically of big moments (settings for operators, links to watch / edit) |
 | **Log** | viewer | the agent's log, streamed and colour-coded |
 | **System** | admin | panel version and one-click panel update; **Stream target** (Twitch / YouTube / Kick / any RTMP(S) server + stream key; the key stays on the agent and is never shown again; without OBS the stream switches over live, with OBS it is written into OBS); **Stream quality** (resolution 480p–2160p, fps, bitrate, encoder auto/x264/NVENC/VA-API/QuickSync/AMF, GPU rendering, detected hardware, and without OBS the built-in text overlay / logo and what is on air — applied live by the agent); **Connect with Twitch** (client ID/secret + one-click login, applied live by the agent); agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
+| **Backup** | admin | backup / restore of the panel database and the agent's settings in one zip; nightly backups (keep the last N); download, upload, restore — see [Backup and restore](#backup-and-restore) |
 | **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
 **PC and phone** — wide screens (1500 px+) get a wider page, and the long
@@ -126,6 +127,48 @@ the log unless `WOLFTV_ADMIN_PASSWORD` is set) and writes `config.php` from the
 environment (`DB_*`, `AGENT_URL`, `AGENT_TOKEN(_FILE)`, `TZ`, `TWITCH_CHANNEL`).
 The served copy has no `install/` folder; later panel updates come from
 *System → Install panel* as usual.
+
+## Backup and restore
+
+The **Backup** page (admin) makes one zip of everything you set up:
+
+- `db/<table>.ndjson` — every row of every panel table (servers, events,
+  users, settings, chat, statistics, votes);
+- `agent/wolftv-agent-backup.tar.gz` — the agent's settings (`GET /backup`,
+  agent v1.10+): `config.json`, stream target and quality, chat, Twitch link,
+  clips, own logo / standby picture;
+- `manifest.json` — panel version, schema, time.
+
+Backups are stored in `data/panel-backups/` (denied to the web; Docker
+package: `./backups` next to `docker-compose.yml`). *Nightly backup* makes one
+from 04:27 on and keeps the last N; backups made by hand or uploaded are never
+deleted automatically. The zip holds secrets (password hashes, agent token,
+Twitch tokens, stream key) — keep it safe.
+
+**Restore** (stored or uploaded zip, type `RESTORE` to confirm):
+
+- *panel database* — the current database is saved first as a
+  `-pre-restore` backup, then the rows of every table in the backup replace
+  the current ones in one transaction (tables the backup lacks stay; this
+  database's schema version stays; a backup from a newer panel is refused).
+  Afterwards the users and passwords of the backup apply.
+- *agent's settings* — sent to the agent (`POST /backup/restore`); it keeps
+  its own token and listen address, saves the files it replaces and restarts
+  (ET keeps running). *including config.json* only for the same kind of
+  machine (Windows and Linux/Docker paths differ).
+
+Moving to a new server: install the panel and agent there, upload the zip
+(or copy it into the backup folder) and restore. From a shell:
+
+```
+sudo -u www-data php backup.php list
+sudo -u www-data php backup.php create [--no-agent]
+sudo -u www-data php backup.php restore <file.zip> [--no-db] [--no-agent] [--agent-config]
+# Docker: docker compose exec -u www-data panel php backup.php ...
+```
+
+Uploads are limited by PHP's `upload_max_filesize` / `post_max_size` (the
+Docker image allows 512 MB); bigger files: copy them into the folder.
 
 ## Update
 

@@ -7,6 +7,7 @@ if [ ! -f "$web/inc/bootstrap.php" ]; then
 fi
 # the web installer is not needed here (and the panel warns while it exists)
 rm -rf "$web/install"
+mkdir -p "$web/data/panel-backups"
 chown -R www-data:www-data "$web"
 
 # database, schema, first admin, config.php (idempotent) -- from the image's copy

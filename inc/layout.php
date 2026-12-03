@@ -32,6 +32,7 @@ function nav_items(): array
         'Stats'     => ['stats.php',    'viewer'],
         'Log'       => ['log.php',      'viewer'],
         'System'    => ['maintenance.php', 'admin'],
+        'Backup'    => ['backup.php',   'admin'],
         'Settings'  => ['settings.php', 'admin'],
     ];
 }
