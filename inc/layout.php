@@ -71,22 +71,32 @@ function page_head(string $title): void
         echo '<meta name="csrf" content="' . h(csrf_token()) . '">';
     }
     echo '<script src="' . asset('assets/panel.js') . '"></script>';
-    echo '</head><body>';
+    // long pages of independent cards flow into two columns on a wide screen
+    $flow = in_array($cur, ['maintenance.php', 'settings.php', 'chat.php', 'rotation.php', 'director.php'], true);
+    echo '</head><body class="p-' . h(basename($cur, '.php')) . ($flow ? ' flow' : '') . '">';
 
     if (PHP_SAPI !== 'cli' && current_user()) {
         $u = current_user();
         echo '<header class="topbar"><div class="brand"><a href="index.php" title="WolfTV">'
            . '<img src="' . asset('assets/img/badge.png') . '" alt="WolfTV" width="152" height="38"></a>';
         echo '<div class="brand-text"><span class="brand-sub">broadcast control</span></div></div>';
-        echo '<nav class="mainnav">';
+        $curLabel = 'Menu';
+        $links = '';
         foreach (nav_items() as $label => [$file, $role]) {
             if (!role_at_least($role)) {
                 continue;
             }
-            $active = $cur === $file ? ' class="active"' : '';
-            echo '<a href="' . h($file) . '"' . $active . '>' . h($label) . '</a>';
+            if ($cur === $file) {
+                $curLabel = $label;
+            }
+            $active = $cur === $file ? ' class="active" aria-current="page"' : '';
+            $links .= '<a href="' . h($file) . '"' . $active . '>' . h($label) . '</a>';
         }
-        echo '</nav>';
+        // phone: one button shows the current page and opens all pages as a grid
+        echo '<button type="button" class="navtoggle" aria-expanded="false" aria-controls="mainnav">'
+           . '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">'
+           . '<path d="M4 7h16M4 12h16M4 17h16"/></svg><span>' . h($curLabel) . '</span></button>';
+        echo '<nav class="mainnav" id="mainnav">' . $links . '</nav>';
         echo '<div class="userbox"><span class="uname">' . h($u['username'])
            . '</span><span class="urole">' . h($u['role']) . '</span>';
         echo '<form class="logoutform" method="post" action="index.php">' . csrf_field()

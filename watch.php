@@ -142,11 +142,23 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
 #vote button.opt.win { border-color: #3fb950; }
 #vote .vh { font-size: 11px; color: var(--dim); }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.wtop .tagline { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (min-width: 1800px) {
+  .wgrid { grid-template-columns: 1fr 420px; }
+}
+/* phone / tablet: player on top, stays in view; the chat fills the rest of the screen */
 @media (max-width: 900px) {
-  .wgrid { grid-template-columns: 1fr; }
-  .wchat { height: 60vh; border-left: 0; border-top: 1px solid var(--line); }
-  .wplayer { padding: 0; }
+  .wgrid { grid-template-columns: 1fr; display: flex; flex-direction: column; }
+  .wplayer { padding: 0; position: sticky; top: 0; z-index: 2; }
   .wplayer iframe { border-radius: 0; }
+  .wchat { flex: 1; height: auto; min-height: 50vh; border-left: 0; border-top: 1px solid var(--line); }
+  #form input, #form button { font-size: 16px; }   /* no iOS zoom on focus */
+  #vote button.opt { padding: 10px 10px; font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .wtop { padding: 8px 12px; gap: 10px; }
+  .wtop img { height: 28px; width: auto; }
+  .wtop .tagline { display: none; }
 }
 </style>
 </head>
@@ -154,7 +166,7 @@ body.watch { min-height: 100vh; display: flex; flex-direction: column; }
 <header class="wtop">
   <img src="<?= asset('assets/img/badge.png') ?>" alt="WolfTV" width="136" height="34">
   <span class="live">LIVE</span>
-  <span class="dim" style="font-size:13px">24/7 Wolfenstein: Enemy Territory</span>
+  <span class="dim tagline">24/7 Wolfenstein: Enemy Territory</span>
   <span class="sp"></span>
   <a class="panel" href="index.php">Panel</a>
 </header>

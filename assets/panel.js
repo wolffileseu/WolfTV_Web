@@ -108,3 +108,16 @@ function fmtAgo(ts) {
   if (s < 3600) return Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's ago';
   return Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm ago';
 }
+
+/* phone menu: the button opens / closes the page grid */
+document.addEventListener('DOMContentLoaded', () => {
+  const b = document.querySelector('.navtoggle');
+  if (!b) return;
+  b.addEventListener('click', () => {
+    const open = document.body.classList.toggle('navopen');
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('navopen')) { document.body.classList.remove('navopen'); b.setAttribute('aria-expanded', 'false'); }
+  });
+});

@@ -151,7 +151,8 @@ async function refresh(){
 
   const q = d.quiet_for_sec;
   document.getElementById('quiet').textContent =
-    (q == null ? '' : 'quiet for ' + Math.floor(q) + 's') +
+    // the agent reports a huge number until it has seen any action
+    (q == null ? '' : q > 864000 ? 'no action seen yet' : 'quiet for ' + Math.floor(q) + 's') +
     (d.last_replay_at ? ' · last replay ' + fmtAgo(d.last_replay_at) : '');
 
   const p = d.prepared;

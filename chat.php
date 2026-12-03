@@ -259,10 +259,12 @@ page_head('Chat');
 .chatfeed .src { display: inline-block; width: 52px; font-size: 10px; font-weight: 700; }
 .chatfeed .src.et { color: #e8b53f; } .chatfeed .src.web { color: #4a9fd5; } .chatfeed .src.twitch { color: #b98cff; }
 .chatfeed .t { color: var(--dim); margin-right: 6px; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.grid2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 28px; }
+.grid2 > * { min-width: 0; }
+.grid2 input:not([type=checkbox]), .grid2 select { max-width: 100%; }
 .grid2 label { display: block; margin-bottom: 10px; }
 .grid2 h3 { margin: 6px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
-@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .grid2 { grid-template-columns: minmax(0,1fr); } }
 </style>
 <script>
 const feed = document.getElementById('feed');

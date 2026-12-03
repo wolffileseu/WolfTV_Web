@@ -175,7 +175,7 @@ button.danger:hover{background:rgba(255,74,61,.12)}
 
 /* ---------- feed ---------- */
 .feedcols{display:grid; gap:18px}
-@media(min-width:820px){ .feedcols{grid-template-columns:2fr 1fr} }
+@media(min-width:1100px){ .feedcols{grid-template-columns:2fr 1fr} }
 .k-kill{color:var(--axis)} .k-selfkill,.k-death{color:var(--spec)}
 .k-revive{color:var(--ok)}
 .k-dynamite_explode,.k-dynamite_plant{color:var(--amber)}
@@ -264,3 +264,71 @@ pre.box{background:#0a0c10; border:1px solid var(--line); border-radius:8px; pad
 /* login: link to the public watch page */
 .watchlink { display: block; text-align: center; margin-top: 16px; color: var(--dim); font-size: 13px; text-decoration: none; }
 .watchlink:hover { color: var(--brand); }
+
+/* ================= responsive: wide screens and phones ================= */
+.navtoggle{display:none}
+.grid > *, .feedcols > *, .twocol > *{min-width:0}
+td, th{overflow-wrap:break-word}
+td.mono, th, .stat .v .mono{overflow-wrap:normal}
+.stat .v .dim.mono{white-space:nowrap}
+
+/* PC: use the width */
+@media(min-width:1500px){
+  .wrap, .foot{max-width:1480px}
+  /* pages of independent cards: two columns, each card stays whole */
+  body.flow main.wrap{column-count:2; column-gap:18px}
+  body.flow main.wrap > *{break-inside:avoid}
+  body.flow main.wrap > .card{display:inline-block; width:100%}
+  body.flow main.wrap > .flash{display:block; column-span:all}
+}
+@media(min-width:2200px){
+  .wrap, .foot{max-width:1800px}
+}
+
+/* phone */
+@media(max-width:720px){
+  .topbar{grid-template-columns:auto 1fr auto; gap:10px}
+  .navtoggle{
+    display:inline-flex; align-items:center; gap:8px; justify-self:start;
+    background:var(--panel-2); color:var(--ink); border:1px solid var(--line-2);
+    padding:9px 12px; font:700 14px/1 var(--sans); border-radius:8px; min-height:40px;
+  }
+  body.navopen .navtoggle{border-color:var(--brand)}
+  .mainnav{display:none}
+  body.navopen .mainnav{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:6px;
+    grid-column:1 / -1; order:3; margin:0; padding:4px 0 10px; overflow:visible;
+  }
+  body.navopen .mainnav a{text-align:center; padding:12px 6px; font-size:14px;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px}
+  body.navopen .mainnav a.active{background:var(--brand); border-color:var(--brand); color:#fff}
+
+  /* no zoom-in on focus (iOS zooms inputs under 16 px); bigger touch targets */
+  input, select, textarea{font-size:16px}
+  button, a.btn{padding:11px 15px; min-height:40px}
+  .card input:not([type=checkbox]):not([type=radio]), .card select{max-width:100%}
+
+  /* key/value tables (no header row): label above value, nothing cut off */
+  .card table:not(:has(thead)){display:table; white-space:normal}
+  .card table:not(:has(thead)) tr{display:block; padding:8px 0; border-bottom:1px solid var(--line)}
+  .card table:not(:has(thead)) th, .card table:not(:has(thead)) td{display:block; width:auto; padding:2px 0; border:0}
+  .card table:not(:has(thead)) td input:not([type=checkbox]), .card table:not(:has(thead)) td select{width:100%}
+  table.kv th{width:auto}
+
+  /* data tables: scroll sideways, but text cells wrap */
+  .card table:has(thead){white-space:normal}
+  .card table:has(thead) td{min-width:64px}
+  .card table:has(thead) td.mono{white-space:nowrap}
+
+  .statusgrid{grid-template-columns:1fr 1fr}
+  .wrap{padding:0 10px}
+  .foot{justify-content:center; text-align:center}
+  .foot .powered{margin:0 auto}
+}
+@media(max-width:420px){
+  .statusgrid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:340px){
+  .statusgrid{grid-template-columns:1fr}
+  body.navopen .mainnav{grid-template-columns:1fr 1fr}
+}

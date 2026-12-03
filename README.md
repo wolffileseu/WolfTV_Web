@@ -34,6 +34,14 @@ follow players, schedule events, cut replays and keep the agent up to date.
 | **System** | admin | panel version and one-click panel update; **Stream target** (Twitch / YouTube / Kick / any RTMP(S) server + stream key; the key stays on the agent and is never shown again; without OBS the stream switches over live, with OBS it is written into OBS); **Stream quality** (resolution 480p–2160p, fps, bitrate, encoder auto/x264/NVENC/VA-API/QuickSync/AMF, GPU rendering, detected hardware, and without OBS the built-in text overlay / logo and what is on air — applied live by the agent); **Connect with Twitch** (client ID/secret + one-click login, applied live by the agent); agent version, check / install self-update, reload config, restart agent (ET keeps running), Discord alert test, Twitch link state, loop liveness, pipe hangs, last crash |
 | **Settings** | admin | users and roles, panel-editable configuration (stored in the DB, overrides `config.php`) |
 
+**PC and phone** — wide screens (1500 px+) get a wider page, and the long
+pages (System, Settings, Chat, Rotation, Director) lay their cards out in two
+columns. On a phone the navigation is one button that shows the current page
+and opens all pages as a grid; label/value tables stack, data tables scroll
+sideways, inputs are 16 px (no zoom-in on iOS) and buttons are touch-sized.
+The watch page keeps the player at the top and lets the chat fill the rest of
+the screen.
+
 **Automation** — `tick.php` runs every minute from cron. Priority: active
 event → manual hold → rotation every N hours (skipping the last N servers).
 Only one tick runs at a time (a switch can take minutes). With the viewer
