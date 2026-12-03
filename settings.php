@@ -10,6 +10,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'cfg_save'
     // in TOP-LEVEL field names, so a bare name="agent.url" would arrive as
     // $_POST['agent_url'] and never match. Array keys are left alone.
     $in = (array) ($_POST['cfg'] ?? []);
+    // the stored agent token goes to the stored agent only: a new address
+    // needs the token again (blank = keep would hand it to any host)
+    if (isset($in['agent.url']) && trim((string) $in['agent.url']) !== ''
+        && trim((string) ($in['agent.token'] ?? '')) === ''
+        && url_origin((string) $in['agent.url']) !== url_origin((string) cfg('agent.url'))) {
+        flash('error', 'Agent URL: a new agent address needs its token again — URL not saved.');
+        unset($in['agent.url']);
+    }
     foreach (cfg_editable() as $key => $f) {
         if (!array_key_exists($key, $in)) {
             continue;

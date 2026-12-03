@@ -14,6 +14,7 @@ const CHAT_NAME_MIN  = 2;
 const CHAT_NAME_MAX  = 20;
 const CHAT_RESERVED  = ['wolftv', 'admin', 'administrator', 'console', 'server', 'moderator', 'mod', 'twitch', 'web'];
 const CHAT_POLL_TTL  = 2;      // seconds the agent's chat is cached for all viewers
+const CHAT_WEB_MAX_PER_MIN = 20; // web messages per minute and camera, all visitors together
 const CHAT_KEEP_DAYS = 30;
 
 /** Panel-side chat settings (Chat page). */
@@ -36,6 +37,18 @@ function chat_bans_save(array $b): void
     $b['names'] = array_values(array_unique(array_slice($b['names'], -500)));
     $b['ips']   = array_values(array_unique(array_slice($b['ips'], -2000)));
     setting_set('chat.bans', json_encode($b));
+}
+
+/** Cache key of this camera's chat feed. */
+function chat_feed_key(): string
+{
+    return 'chat-feed:' . cam_id();
+}
+
+/** Drop the cached feed so a new message shows right away. */
+function chat_feed_flush(): void
+{
+    @unlink(cache_dir() . '/' . md5(chat_feed_key()) . '.json');
 }
 
 /** Stable, non-reversible id of the visitor's IP (bans, rate limit, log). */
@@ -93,7 +106,7 @@ function chat_clean_name(string $name): array
  */
 function chat_agent_feed(): array
 {
-    $v = cached('chat-feed', CHAT_POLL_TTL, function () {
+    $v = cached(chat_feed_key(), CHAT_POLL_TTL, function () {
         $r = agent('GET', '/chat?limit=150', null, 5);
         if ($err = agent_error($r)) {
             return ['error' => (int) ($r['_code'] ?? 0) === 404 ? 'agent too old for chat (needs 1.3+)' : $err];
@@ -158,6 +171,16 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
     if (in_array($ip, $bans['ips'], true) || in_array(mb_strtolower($clean), $bans['names'], true)) {
         return [false, 'You can\'t send messages here.'];
     }
+    // all web visitors together: at most CHAT_WEB_MAX_PER_MIN per minute and
+    // camera (many addresses must not flood the game chat)
+    try {
+        $n = (int) (q1("SELECT COUNT(*) AS n FROM chat_web WHERE camera = ? AND result = 'ok'
+                        AND created_at > NOW() - INTERVAL 1 MINUTE", [cam_id()])['n'] ?? 0);
+        if ($n >= CHAT_WEB_MAX_PER_MIN) {
+            return [false, 'The chat is busy — try again in a minute.'];
+        }
+    } catch (Throwable $e) {
+    }
     // per-visitor cooldown (file stamp; survives without a session)
     $stamp = cache_dir() . '/chat-rl-' . $ip;
     $wait = (int) $ws['cooldown'] - (time() - (int) @filemtime($stamp));
@@ -178,7 +201,7 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
         }
         return [false, (int) ($r['_code'] ?? 0) === 404 ? 'Chat is not available yet.' : $err];
     }
-    @unlink(cache_dir() . '/' . md5('chat-feed') . '.json'); // show it right away
+    chat_feed_flush(); // show it right away
     return [true, 'Sent.'];
 }
 
@@ -244,7 +267,7 @@ function chat_server_rules_save(array $r): ?string
         'allowed_servers' => $r['allow'],
         'blocked_servers' => $r['block'],
     ], 10);
-    @unlink(cache_dir() . '/' . md5('chat-feed') . '.json');
+    chat_feed_flush();
     if ($err = agent_error($res)) {
         return (int) ($res['_code'] ?? 0) === 404 ? 'agent too old for the chat bridge' : $err;
     }

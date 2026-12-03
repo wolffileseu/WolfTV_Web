@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $r = agent('POST', '/chat/say', ['source' => 'web', 'name' => current_user()['username'], 'text' => $text], 8);
                 $err = agent_error($r);
                 flash($err ? 'error' : 'ok', $err ? 'Not sent: ' . $err : 'Sent into the game.');
-                @unlink(cache_dir() . '/' . md5('chat-feed') . '.json');
+                chat_feed_flush();
             }
             redirect('chat.php');
         case 'ban_ip':

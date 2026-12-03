@@ -221,9 +221,9 @@ page_head('Statistics');
           <span style="flex:1"><b><?= h((string) ($c['label'] ?? '')) ?></b> <span class="dim mono"><?= h((string) ($c['map'] ?? '')) ?></span>
             <?php if (($c['status'] ?? '') === 'failed'): ?><span class="err" style="font-size:12px"> · <?= h((string) ($c['error'] ?? 'failed')) ?></span><?php endif; ?>
             <?php if (($c['status'] ?? '') === 'pending'): ?><span class="dim" style="font-size:12px"> · processing…</span><?php endif; ?></span>
-          <?php if (($c['status'] ?? '') === 'ok' && !empty($c['url'])): ?>
-            <a href="<?= h((string) $c['url']) ?>" target="_blank" rel="noopener">watch</a>
-            <?php if (!empty($c['edit_url']) && role_at_least('operator')): ?><a class="dim" href="<?= h((string) $c['edit_url']) ?>" target="_blank" rel="noopener">edit</a><?php endif; ?>
+          <?php if (($c['status'] ?? '') === 'ok' && ext_url((string) ($c['url'] ?? '')) !== ''): ?>
+            <a href="<?= h(ext_url((string) $c['url'])) ?>" target="_blank" rel="noopener">watch</a>
+            <?php if (ext_url((string) ($c['edit_url'] ?? '')) !== '' && role_at_least('operator')): ?><a class="dim" href="<?= h(ext_url((string) $c['edit_url'])) ?>" target="_blank" rel="noopener">edit</a><?php endif; ?>
           <?php endif; ?>
         </div>
       <?php endforeach; ?></div>

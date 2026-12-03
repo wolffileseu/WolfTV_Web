@@ -147,15 +147,50 @@ function valid_addr(string $addr): bool
     return $port >= 1 && $port <= 65535;
 }
 
+/** scheme://host:port of a URL, lower case ('' if it has no host). */
+function url_origin(string $u): string
+{
+    $p = parse_url(trim($u));
+    if (!is_array($p) || empty($p['host'])) {
+        return '';
+    }
+    $scheme = strtolower((string) ($p['scheme'] ?? 'http'));
+    $port = (int) ($p['port'] ?? ($scheme === 'https' ? 443 : 80));
+    return $scheme . '://' . strtolower((string) $p['host']) . ':' . $port;
+}
+
+/** A link from outside data (agent, tracker) for href: https:// only, else ''. */
+function ext_url(string $u): string
+{
+    $u = trim($u);
+    return preg_match('#^https://[^\s"\'<>]+$#i', $u) ? $u : '';
+}
+
 /* ---- small cache for outbound HTTP (tracker API) ---- */
 
 function cache_dir(): string
 {
+    static $dir = null;
+    if ($dir !== null) {
+        return $dir;
+    }
+    // data/ is closed to the web (.htaccess / nginx rule) and belongs to the
+    // panel alone; the shared temp dir only if data/ is not writable, and only
+    // a folder that is ours (another local user could have made it first)
+    $d = WOLFTV_ROOT . '/data/cache';
+    if ((is_dir($d) || @mkdir($d, 0700, true)) && is_writable($d)) {
+        return $dir = $d;
+    }
     $d = sys_get_temp_dir() . '/wolftv-panel-' . substr(md5(WOLFTV_ROOT), 0, 10);
     if (!is_dir($d)) {
         @mkdir($d, 0700, true);
     }
-    return $d;
+    $mine = !function_exists('posix_geteuid') || @fileowner($d) === posix_geteuid();
+    if (!$mine || is_link($d)) {
+        $d = sys_get_temp_dir() . '/wolftv-panel-' . bin2hex(random_bytes(6));
+        @mkdir($d, 0700, true);
+    }
+    return $dir = $d;
 }
 
 /**

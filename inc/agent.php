@@ -71,7 +71,10 @@ function agent_error(array $res): ?string
         return (string) $res['_error'];
     }
     $code = (int) ($res['_code'] ?? 200);
-    if ($code === 401 || $code === 403) {
+    // the agent answers a wrong token with 401; its own 403s ("chat bridge
+    // is off", ...) carry a reason and are shown as they are
+    $why = (string) ($res['error'] ?? '');
+    if ($code === 401 || ($code === 403 && ($why === '' || $why === 'unauthorized'))) {
         return "the agent rejected the panel's token (HTTP $code) — agent.token must equal \"token\" in the agent's config.json";
     }
     if (isset($res['error']) && $res['error'] !== '') {

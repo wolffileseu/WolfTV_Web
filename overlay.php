@@ -22,7 +22,7 @@ $cfgHash = substr(md5(json_encode($oc)), 0, 8);
 if (($_GET['data'] ?? '') === '1') {
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
-    $status = agent('GET', '/status');
+    $status = cached('overlay-status:' . cam_id(), 2, fn() => agent('GET', '/status'));
     $addr   = (string) ($status['server'] ?? '');
     $out    = ['ok' => false, 'addr' => $addr];
     if ($addr !== '') {

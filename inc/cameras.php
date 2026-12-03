@@ -172,6 +172,12 @@ function cam_save(int $id, string $name, string $url, string $token, string $twi
         if ($token !== '' && strlen($token) < 16) {
             return 'agent token: at least 16 characters';
         }
+        // the stored token goes to the stored agent only: a new address needs
+        // the token again, or the panel would hand it to any host typed here
+        $old = cam($id);
+        if ($token === '' && (int) $old['id'] === $id && url_origin($url) !== url_origin($old['url'])) {
+            return 'new agent address: enter that agent\'s token again';
+        }
         q('UPDATE cameras SET name = ?, agent_url = ?, twitch_channel = ?, enabled = ?' . ($token !== '' ? ', agent_token = ?' : '') . ' WHERE id = ?',
             array_merge([$name, $url, $twitch, (int) $enabled], $token !== '' ? [$token] : [], [$id]));
     }

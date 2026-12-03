@@ -443,7 +443,7 @@ $twSt = $down ? [] : agent_clean(agent('GET', '/twitch/status', null, 6));
     <tr><th>Version</th><td class="mono"><?= h((string)($status['agent_version'] ?? '?')) ?>
       <?php if (!empty($upd['available'])): ?>
         <span class="badge warn">update <?= h((string)($upd['latest'] ?? '')) ?></span>
-        <?php if (!empty($upd['url'])): ?><a href="<?= h((string)$upd['url']) ?>" target="_blank" rel="noopener">release notes</a><?php endif; ?>
+        <?php if (ext_url((string) ($upd['url'] ?? '')) !== ''): ?><a href="<?= h(ext_url((string) $upd['url'])) ?>" target="_blank" rel="noopener">release notes</a><?php endif; ?>
       <?php elseif (!empty($upd['latest'])): ?>
         <span class="badge on">up to date</span>
       <?php endif; ?>

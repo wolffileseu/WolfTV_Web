@@ -104,7 +104,9 @@ Twitch (`🎮 name: text`; server messages such as spree records as
 `📢 [Server] text`, which can be switched off separately). On the **Chat** page admins switch it on and set who may use `!say`
 on Twitch (nobody / moderators / VIPs / subscribers / everyone), cooldowns,
 the pace into the game and blocked words (those live in the agent's
-`chat.json`); the panel adds the public page, a per-visitor cooldown, name
+`chat.json`); the panel adds the public page, a per-visitor cooldown (IPv6
+per /64), at most 20 web messages per minute and camera from all visitors
+together, name
 rules (2–20 characters, reserved names), a signed form token and honeypot,
 and bans by name or sender. Senders are logged for 30 days as an anonymous
 id (a keyed hash of the IP), never the IP itself. The agent sanitises every
@@ -266,8 +268,9 @@ Player names and server messages are shown with their in-game colours: all
 index `(c - '0') & 31` — ET 2.55, 2.60, 2.60b and ET:Legacy, plus ET:Legacy's
 `^*` reset), not just `^0`–`^9`.
 
-Tracker responses are cached for 30–60 s (in the system temp dir) so the
-overlay, the pages and the cron share requests.
+Tracker responses are cached for 30–60 s (in `data/cache/`, which the web
+server must not serve; the shared system temp dir only if `data/` is not
+writable) so the overlay, the pages and the cron share requests.
 
 ## Security notes
 
@@ -275,12 +278,21 @@ overlay, the pages and the cron share requests.
   agent's port should be firewalled to the panel host only. The browser
   never sees the token: every agent call goes through PHP.
 - Serve the panel over HTTPS.
-- Sign-in is throttled: 5 failed attempts per IP lock that IP for 15 minutes.
-  All forms and AJAX posts carry a CSRF token.
+- Sign-in is throttled: 5 failed attempts per IP lock that IP for 15 minutes
+  (IPv6 counts per /64), and 20 failed attempts for one user name from any
+  addresses lock that name for 15 minutes. All forms and AJAX posts carry a
+  CSRF token.
+- A stored agent token is only ever sent to the address it was saved with:
+  changing a camera's agent URL (or Settings → Agent URL) to another host
+  needs the token again.
+- Links that come from the agent (clips, release notes) are shown only if
+  they are `https://`.
 - Coloured server names from the tracker (`hostname_html`) are sanitised:
   only `<span>` with a colour survives.
 - `overlay.php` is public (OBS can't log in) and shows only public data. Set
-  an **access token** on the Overlay page to make its URL unguessable.
+  an **access token** on the Overlay page to make its URL unguessable. Its
+  data asks the agent at most once every 2 s per camera, however many
+  viewers poll it.
 - `config.php`, `tick.php`, `update.php`, `inc/`, `data/` and `*.sql` are denied by the
   bundled `.htaccess` files on Apache. On nginx add:
 

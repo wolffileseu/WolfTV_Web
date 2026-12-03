@@ -45,7 +45,7 @@ if (($_GET['chat'] ?? '') === '1') {
 if (($_GET['vote'] ?? '') === '1') {
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
-    $v = cached('watch:vote', 2, function () {
+    $v = cached('watch:vote:' . cam_id(), 2, function () {
         $r = agent('GET', '/vote', null, 5);
         return agent_error($r) ? ['open' => false] : $r;
     });

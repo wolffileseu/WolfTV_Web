@@ -34,26 +34,48 @@ function role_at_least(string $needed): bool
     return isset($rank[user_role()], $rank[$needed]) && $rank[user_role()] >= $rank[$needed];
 }
 
+/**
+ * The visitor's address for rate limits, bans and the log. IPv6 counts per
+ * /64: one home or server line has a whole /64 and could take a new address
+ * for every request.
+ */
 function client_ip(): string
 {
-    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? '?'), 0, 45);
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '?');
+    if (strpos($ip, ':') !== false && ($bin = @inet_pton($ip)) !== false && strlen($bin) === 16) {
+        $v4 = substr($bin, 0, 12) === str_repeat("\0", 10) . "\xff\xff";
+        if ($v4) {
+            return inet_ntop(substr($bin, 12));               // ::ffff:a.b.c.d
+        }
+        return inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8)) . '/64';
+    }
+    return substr($ip, 0, 45);
 }
 
 /** Minutes until this IP may try again, 0 if not throttled. */
-function login_blocked_for(): int
+function login_blocked_for(string $user = ''): int
 {
-    try {
-        $row = q1('SELECT COUNT(*) AS n, MIN(attempted_at) AS first FROM login_attempts
-                   WHERE ip = ? AND attempted_at > NOW() - INTERVAL ' . LOGIN_WINDOW_MIN . ' MINUTE',
-                  [client_ip()]);
-    } catch (Throwable $e) {
-        return 0;   // table missing: never lock people out over it
+    // per address, and per user name from all addresses together (an
+    // attacker with many addresses), with a higher limit for the latter
+    $checks = [['ip = ?', client_ip(), LOGIN_MAX_FAILS]];
+    if ($user !== '') {
+        $checks[] = ['username = ?', mb_substr($user, 0, 64), LOGIN_MAX_FAILS * 4];
     }
-    if (!$row || (int) $row['n'] < LOGIN_MAX_FAILS) {
-        return 0;
+    $wait = 0;
+    foreach ($checks as [$where, $val, $max]) {
+        try {
+            $row = q1('SELECT COUNT(*) AS n, MIN(attempted_at) AS first FROM login_attempts
+                       WHERE ' . $where . ' AND attempted_at > NOW() - INTERVAL ' . LOGIN_WINDOW_MIN . ' MINUTE',
+                      [$val]);
+        } catch (Throwable $e) {
+            return 0;   // table missing: never lock people out over it
+        }
+        if ($row && (int) $row['n'] >= $max) {
+            $until = strtotime((string) $row['first']) + LOGIN_WINDOW_MIN * 60;
+            $wait = max($wait, 1, (int) ceil(($until - time()) / 60));
+        }
     }
-    $until = strtotime((string) $row['first']) + LOGIN_WINDOW_MIN * 60;
-    return max(1, (int) ceil(($until - time()) / 60));
+    return $wait;
 }
 
 function attempt_login(string $user, string $pass): bool
@@ -110,7 +132,7 @@ function require_login(): void
     }
     // handle login POST
     if (($_POST['do'] ?? '') === 'login') {
-        $wait = login_blocked_for();
+        $wait = login_blocked_for(trim((string)($_POST['username'] ?? '')));
         if ($wait > 0) {
             $GLOBALS['login_error'] = "Too many failed sign-ins. Try again in $wait min.";
         } elseif (!csrf_valid(isset($_POST['csrf']) ? (string)$_POST['csrf'] : null)) {

@@ -155,6 +155,7 @@ async function act(body){
 }
 
 function tile(a, d){
+  const k = parseInt(a.angle, 10) || 0;
   const st = a.on_air ? '<span class="badge err">ON AIR</span>' :
              (a.pip ? '<span class="badge on">PIP</span>' :
              (a.ready ? '<span class="badge on">ready</span>' :
@@ -163,13 +164,13 @@ function tile(a, d){
     .map(p => '<option value="' + (parseInt(p.slot, 10) || 0) + '"' + (p.slot === a.following_slot ? ' selected' : '') + '>' +
       esc(String(p.name || '').replace(/\^./g, '')) + '</option>')).join('');
   const pipBtn = d.config.pip && !d.obs && !a.on_air
-    ? '<button class="sec" data-pip="' + (a.pip ? 0 : a.angle) + '">' + (a.pip ? 'PiP off' : 'PiP') + '</button>' : '';
-  return '<div class="angle' + (a.on_air ? ' is-air' : '') + (a.pip ? ' is-pip' : '') + '" data-k="' + a.angle + '">' +
-    '<div class="ashot"><img alt="" data-img="' + a.angle + '"><span class="anum">' + a.angle + '</span></div>' +
+    ? '<button class="sec" data-pip="' + (a.pip ? 0 : k) + '">' + (a.pip ? 'PiP off' : 'PiP') + '</button>' : '';
+  return '<div class="angle' + (a.on_air ? ' is-air' : '') + (a.pip ? ' is-pip' : '') + '" data-k="' + k + '">' +
+    '<div class="ashot"><img alt="" data-img="' + k + '"><span class="anum">' + k + '</span></div>' +
     '<div class="ameta">' + st + ' <span class="afollow">' + (a.following ? etColor(a.following) : '<span class="dim">free cam</span>') + '</span></div>' +
     '<div class="btnrow">' +
-      '<button ' + (a.on_air ? 'disabled' : '') + ' data-prog="' + a.angle + '">On air</button>' + pipBtn +
-      '<select data-follow="' + a.angle + '">' + opts + '</select>' +
+      '<button ' + (a.on_air ? 'disabled' : '') + ' data-prog="' + k + '">On air</button>' + pipBtn +
+      '<select data-follow="' + k + '">' + opts + '</select>' +
     '</div></div>';
 }
 
@@ -214,9 +215,9 @@ async function shots(){
       if (!a.running) continue;
       await new Promise(res => {
         const img = new Image();
-        img.onload = () => { const el = grid.querySelector('img[data-img="' + a.angle + '"]'); if (el) el.src = img.src; res(); };
+        img.onload = () => { const el = grid.querySelector('img[data-img="' + (parseInt(a.angle, 10) || 0) + '"]'); if (el) el.src = img.src; res(); };
         img.onerror = res;
-        img.src = 'angles.php?ajax=image&angle=' + a.angle + '&t=' + Date.now();
+        img.src = 'angles.php?ajax=image&angle=' + (parseInt(a.angle, 10) || 0) + '&t=' + Date.now();
       });
     }
   } finally { shotBusy = false; }
