@@ -241,13 +241,18 @@ function db_migrate(): void
     // one process migrates; the others (overlay polls, tick, pages arriving
     // together after an update) wait for it and then see the new version
     $locked = false;
+    $lockable = true;
     try {
         $locked = (int) qv("SELECT GET_LOCK('wolftv_migrate', 30)") === 1;
         $cur = (int) (qv("SELECT v FROM settings WHERE k = 'schema_version'") ?? 1);
     } catch (Throwable $e) {
+        $lockable = false;   // the database has no named locks (some clusters/proxies): migrate as before
     }
-    if (!$locked) {
+    if (!$locked && $lockable) {
         return;   // another process is still migrating: the next request looks again
+    }
+    if ($cur >= $latest) {
+        return;   // the other process finished it while we waited
     }
     try {
         db_migrate_from($cur);

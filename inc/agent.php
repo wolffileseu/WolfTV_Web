@@ -139,8 +139,8 @@ function agent_image(string $path, int $timeout = 8): void
     }
     if ($code === 0 && $conn <= 0) {
         @touch($down);   // could not even connect (a slow picture grab is no outage)
-    } elseif (is_file($down)) {
-        @unlink($down);
+    } elseif ($code > 0 && is_file($down)) {
+        @unlink($down);  // it answered: up again (a timeout after connecting proves nothing)
     }
     if ($body === false || $code !== 200 || !preg_match('#^image/(jpeg|png|webp)#', $type, $m)) {
         $fail('preview unavailable');
