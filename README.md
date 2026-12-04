@@ -19,6 +19,8 @@ follow players, schedule events, cut replays and keep the agent up to date.
   <a href="https://wolffileseu.github.io/WolfTV/assets/shots/angles.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/angles.webp" alt="Camera angles: multiview" width="49%"></a>
   <a href="https://wolffileseu.github.io/WolfTV/assets/shots/chat.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/chat.webp" alt="Chat bridge" width="49%"></a>
   <a href="https://wolffileseu.github.io/WolfTV/assets/shots/stats.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/stats.webp" alt="Statistics" width="49%"></a>
+  <a href="https://wolffileseu.github.io/WolfTV/assets/shots/backup.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/backup.webp" alt="Backup and restore" width="49%"></a>
+  <a href="https://wolffileseu.github.io/WolfTV/assets/shots/cameras.webp"><img src="https://wolffileseu.github.io/WolfTV/assets/shots/cameras.webp" alt="Several cameras" width="49%"></a>
 </p>
 <p align="center"><sub>More pictures (stream, phone, every page) in the
 <a href="https://wolffileseu.github.io/WolfTV/#tour">installation guide</a>.</sub></p>
