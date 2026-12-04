@@ -251,11 +251,10 @@ function db_migrate(): void
     if (!$locked && $lockable) {
         return;   // another process is still migrating: the next request looks again
     }
-    if ($cur >= $latest) {
-        return;   // the other process finished it while we waited
-    }
     try {
-        db_migrate_from($cur);
+        if ($cur < $latest) {   // otherwise the other process finished it while we waited
+            db_migrate_from($cur);
+        }
     } finally {
         if ($locked) {
             try {
