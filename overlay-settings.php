@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     setting_set('overlay.show_connect', isset($b['show_connect']) ? '1' : '0');
     setting_set('overlay.show_players', isset($b['show_players']) ? '1' : '0');
     setting_set('overlay.show_stats',   isset($b['show_stats'])   ? '1' : '0');
+    setting_set('overlay.show_follow',  isset($b['show_follow'])  ? '1' : '0');
     setting_set('overlay.token',        trim((string) ($b['token'] ?? '')));
     setting_set('overlay.scale',        (string) max(50, min(200, (int) ($b['scale'] ?? 100))));
     setting_set('overlay.opacity',      (string) max(20, min(100, (int) ($b['opacity'] ?? 86))));
@@ -83,6 +84,7 @@ page_head('Overlay');
         <label style="display:block;margin:4px 0"><input type="checkbox" name="show_players" <?= $oc['show_players']?'checked':'' ?>> Player count</label>
         <label style="display:block;margin:4px 0"><input type="checkbox" name="show_connect" <?= $oc['show_connect']?'checked':'' ?>> /connect address</label>
         <label style="display:block;margin:4px 0"><input type="checkbox" name="show_stats"   <?= $oc['show_stats']?'checked':'' ?>> Online statistics line</label>
+        <label style="display:block;margin:4px 0"><input type="checkbox" name="show_follow"  <?= $oc['show_follow']?'checked':'' ?>> Player on air (bar at the top: team flag + name, needs agent v1.13.0)</label>
       </td></tr>
       <tr><th>Size <span class="dim">(%)</span></th>
         <td><input class="mono" type="number" name="scale" min="50" max="200" value="<?= (int)$oc['scale'] ?>" style="width:100px"> <span class="dim">50–200</span></td></tr>

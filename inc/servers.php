@@ -255,6 +255,7 @@ function overlay_config(): array
         'show_connect' => (string) $g('show_connect', '1') === '1',
         'show_players' => (string) $g('show_players', '1') === '1',
         'show_stats'   => (string) $g('show_stats', '1') === '1',
+        'show_follow'  => (string) $g('show_follow', '1') === '1',    // top bar: player on air
         // appearance
         'scale'        => max(50, min(200, (int) $g('scale', 100))),   // % size
         'opacity'      => max(20, min(100, (int) $g('opacity', 86))),  // bar bg %

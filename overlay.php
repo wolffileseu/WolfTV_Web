@@ -18,6 +18,64 @@ header('X-Content-Type-Options: nosniff');
 $oc = overlay_config();
 $cfgHash = substr(md5(json_encode($oc)), 0, 8);
 
+/* ---- the game's own team flag, from the agent (its etmain/pak0.pk3) ----
+ * Fetched once per agent and kept in data/cache; a failure is retried after
+ * 10 minutes. The page falls back to a drawn flag when this answers 404. */
+if (in_array($_GET['flag'] ?? '', ['axis', 'allies'], true)) {
+    $team = (string) $_GET['flag'];
+    $url  = rtrim(cam()['url'], '/');
+    $file = cache_dir() . '/flag-' . substr(md5($url), 0, 12) . "-$team.png";
+    $fkey = "flag:$team:$url";
+    if (!is_file($file) && fail_recent($fkey, 600) === null) {
+        session_release();
+        $ch = curl_init($url . '/flag?team=' . $team);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . cam()['token']],
+        ]);
+        $b    = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (is_string($b) && $code === 200 && strncmp($b, "\x89PNG\r\n\x1a\n", 8) === 0 && strlen($b) < 256 * 1024) {
+            $tmp = $file . '.' . bin2hex(random_bytes(4));
+            if (@file_put_contents($tmp, $b) !== false) {
+                @rename($tmp, $file);
+            }
+        } else {
+            fail_mark($fkey, "HTTP $code");
+        }
+    }
+    if (!is_file($file)) {
+        http_response_code(404);
+        header('Cache-Control: no-store');
+        exit;
+    }
+    header('Content-Type: image/png');
+    header('Cache-Control: max-age=3600');
+    readfile($file);
+    exit;
+}
+
+/* ---- player on air (polled every 2 s by the top bar) ---- */
+if (($_GET['air'] ?? '') === '1') {
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    $status = cached('overlay-status:' . cam_id(), 2, fn() => agent('GET', '/status'));
+    $p      = is_array($status['on_air'] ?? null) ? $status['on_air'] : null;
+    $team   = $p ? (string) ($p['team'] ?? '') : '';
+    $out    = ['on_air' => null, 'cfg' => $cfgHash];
+    if ($oc['show_follow'] && $p && in_array($team, ['axis', 'allies'], true) && trim((string) ($p['name_clean'] ?? '')) !== '') {
+        $out['on_air'] = [
+            'team'      => $team,
+            'name_html' => et_color(mb_substr((string) ($p['name'] ?? ''), 0, 64)),   // escaped by et_color()
+            'key'       => $team . ':' . (int) ($p['slot'] ?? -1) . ':' . (string) $p['name_clean'],
+        ];
+    }
+    echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
 /* ---- data endpoint ---- */
 if (($_GET['data'] ?? '') === '1') {
     header('Content-Type: application/json');
@@ -100,11 +158,44 @@ $scale = $oc['scale'] / 100;
   .footer .brand span { color:#7a8492; }
   .footer .stats { display:flex; gap:18px; color:#7a8492; }
   .footer .stats b { color:#c9cdd4; }
+  /* player on air: top centre, independent of the main bar */
+  .air { position:fixed; top:<?= max(0, (int) round(18 * $scale)) ?>px; left:50%;
+         transform:translateX(-50%) scale(<?= $scale ?>); transform-origin:top center;
+         display:flex; align-items:stretch; border-radius:10px; overflow:hidden;
+         border:1px solid rgba(255,255,255,.10); background:rgba(18,23,30,<?= $bgA ?>);
+         box-shadow:0 6px 24px rgba(0,0,0,.45); opacity:0; transition:opacity .4s ease; }
+  .air.on { opacity:1; }
+  .air .team { display:flex; align-items:center; gap:10px; padding:8px 16px 8px 12px;
+               font-family:'Consolas',monospace; font-weight:700; font-size:15px; letter-spacing:2px; color:#fff; }
+  .air.axis .team { background:linear-gradient(90deg,#8e1b17,#b3261e); }
+  .air.allies .team { background:linear-gradient(90deg,#1d3f78,#2d5aa8); }
+  .air .team svg { width:42px; height:28px; display:block; border-radius:3px;
+                   box-shadow:0 0 0 1px rgba(0,0,0,.45); }
+  .air .who { display:flex; flex-direction:column; justify-content:center; padding:6px 20px 6px 16px; min-width:0; }
+  .air .who .value { font-size:20px; max-width:520px; }
+  .air .team .flag { display:none; }
+  .air.axis .team .flag.axis, .air.allies .team .flag.allies { display:block; }
+  .air .team img.flag { width:42px; height:28px; border-radius:3px; image-rendering:auto;
+                        box-shadow:0 0 0 1px rgba(0,0,0,.45); }
+  /* the game's flag loaded: no drawn one (a failed picture removes itself) */
+  .air .team .flag.axis.game ~ svg.flag.axis, .air .team .flag.allies.game ~ svg.flag.allies { display:none !important; }
   .motw { display:flex; align-items:center; gap:10px; padding:0 22px;
           border-left:1px solid rgba(255,255,255,.10); flex-shrink:0; }
 </style>
 </head>
 <body data-cfg="<?= $cfgHash ?>">
+  <?php if ($oc['show_follow']): ?>
+  <div class="air" id="air">
+    <div class="team">
+      <img class="flag axis game" alt="" src="overlay.php?flag=axis<?= $tok ?><?= cam_param('&') ?>" onerror="this.remove()">
+      <img class="flag allies game" alt="" src="overlay.php?flag=allies<?= $tok ?><?= cam_param('&') ?>" onerror="this.remove()">
+      <svg class="flag axis" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#c8211b"/><polygon points="13.7,8.7 12,3 18,3 16.3,8.7 22,7 22,13 16.3,11.3 18,17 12,17 13.7,11.3 8,13 8,7" fill="#111" stroke="#fff" stroke-width="1.1" stroke-linejoin="miter"/></svg>
+      <svg class="flag allies" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#b22234"/><g fill="#fff"><rect y="1.54" width="30" height="1.54"/><rect y="4.62" width="30" height="1.54"/><rect y="7.69" width="30" height="1.54"/><rect y="10.77" width="30" height="1.54"/><rect y="13.85" width="30" height="1.54"/><rect y="16.92" width="30" height="1.54"/></g><rect width="13" height="10.77" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.2" cy="2" r=".6"/><circle cx="5.4" cy="2" r=".6"/><circle cx="8.6" cy="2" r=".6"/><circle cx="11" cy="2" r=".6"/><circle cx="3.8" cy="4.2" r=".6"/><circle cx="7" cy="4.2" r=".6"/><circle cx="10" cy="4.2" r=".6"/><circle cx="2.2" cy="6.4" r=".6"/><circle cx="5.4" cy="6.4" r=".6"/><circle cx="8.6" cy="6.4" r=".6"/><circle cx="11" cy="6.4" r=".6"/><circle cx="3.8" cy="8.6" r=".6"/><circle cx="7" cy="8.6" r=".6"/><circle cx="10" cy="8.6" r=".6"/></g></svg>
+      <span id="airTeam">—</span>
+    </div>
+    <div class="who"><div class="label">ON AIR</div><div class="value" id="airName">—</div></div>
+  </div>
+  <?php endif; ?>
   <div class="wrap" id="wrap">
     <div class="bar">
       <?php if ($oc['logo_mode'] === 'image' && $oc['logo_url'] !== ''): ?>
@@ -195,6 +286,29 @@ function cycleLoop(){
 tick();
 setInterval(tick, REFRESH);
 cycleLoop();
+
+// the player on air (top bar): own fast poll, hidden in free cam / replays
+const AIR = document.getElementById('air');
+const AIR_URL = 'overlay.php?air=1<?= $tok ?><?= cam_param('&') ?>&_=';
+let airKey = '';
+async function airTick(){
+  let p = null;
+  try {
+    const d = await (await fetch(AIR_URL + Date.now(), {cache:'no-store'})).json();
+    p = d.on_air || null;
+    if (d.cfg && d.cfg !== CFG) location.reload();
+  } catch(e){ p = null; }
+  if (!p) { AIR.classList.remove('on'); airKey = ''; return; }
+  if (p.key !== airKey) {
+    airKey = p.key;
+    AIR.classList.remove('axis','allies');
+    AIR.classList.add(p.team);
+    document.getElementById('airTeam').textContent = p.team === 'axis' ? 'AXIS' : 'ALLIES';
+    document.getElementById('airName').innerHTML = p.name_html || '—';
+  }
+  AIR.classList.add('on');
+}
+if (AIR) { airTick(); setInterval(airTick, 2000); }
 </script>
 </body>
 </html>
