@@ -15,7 +15,7 @@ function http_json(string $method, string $url, ?array $body = null, array $head
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_TIMEOUT        => $timeout,
-        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_CONNECTTIMEOUT => min(4, $timeout),
         CURLOPT_HTTPHEADER     => $h,
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
@@ -44,16 +44,72 @@ function http_json(string $method, string $url, ?array $body = null, array $head
  * Call the configured agent. Normal routes answer within seconds; /start,
  * /switch, /stop and /update/install may take minutes, so callers of those
  * pass a long timeout.
+ *
+ * Kept from piling up when the agent is slow or gone (every waiting request
+ * holds a PHP worker; too many of them and the web server answers 503):
+ *  - after a call got no answer at all, GET calls fail at once for
+ *    AGENT_DOWN_SEC (actions, POST, still try);
+ *  - at most AGENT_MAX_PARALLEL GET calls per camera wait at the same time,
+ *    more fail at once with "agent busy";
+ *  - the session lock is released while waiting, so the page's other
+ *    requests (status dots, polls) are not queued behind it.
  */
-function agent(string $method, string $path, ?array $body = null, int $timeout = 20): array
+const AGENT_DOWN_SEC     = 15;
+const AGENT_MAX_PARALLEL = 4;
+
+function agent(string $method, string $path, ?array $body = null, ?int $timeout = null): array
 {
-    return http_json(
-        $method,
-        rtrim(cam()['url'], '/') . $path,
-        $body,
-        ['Authorization: Bearer ' . cam()['token']],
-        $timeout
-    );
+    $url  = rtrim(cam()['url'], '/');
+    $get  = $method === 'GET';
+    $timeout ??= $get ? 8 : 20;
+    $key  = substr(md5($url), 0, 12);
+    $down = cache_dir() . "/agent-down-$key";
+    if ($get && ($t = @filemtime($down)) && time() - $t < AGENT_DOWN_SEC) {
+        clearstatcache(true, $down);
+        return ['_error' => 'Agent offline (no answer ' . (time() - $t) . ' s ago, next try in '
+            . (AGENT_DOWN_SEC - (time() - $t)) . ' s)', '_code' => 0];
+    }
+    $slot = $get ? agent_slot($key) : null;
+    if ($get && $slot === false) {
+        return ['_error' => 'Agent busy (' . AGENT_MAX_PARALLEL . ' requests already waiting for it)', '_code' => 0];
+    }
+    $reopen = false;
+    if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+        session_write_close();
+        $reopen = true;
+    }
+    try {
+        $res = http_json($method, $url . $path, $body, ['Authorization: Bearer ' . cam()['token']], $timeout);
+    } finally {
+        if ($slot) {
+            flock($slot, LOCK_UN);
+            fclose($slot);
+        }
+        if ($reopen && !headers_sent()) {
+            @session_start();
+        }
+    }
+    if (($res['_code'] ?? 0) === 0 && isset($res['_error'])) {
+        @touch($down);   // no answer: the next GETs fail fast for a while
+    } elseif (is_file($down)) {
+        @unlink($down);
+    }
+    return $res;
+}
+
+/** A free waiting slot for this agent (flock), false if all are taken. */
+function agent_slot(string $key)
+{
+    for ($i = 0; $i < AGENT_MAX_PARALLEL; $i++) {
+        $f = @fopen(cache_dir() . "/agent-slot-$key-$i", 'c');
+        if ($f && flock($f, LOCK_EX | LOCK_NB)) {
+            return $f;
+        }
+        if ($f) {
+            fclose($f);
+        }
+    }
+    return false;
 }
 
 /** Long agent call (deploys, installs): keep PHP alive even if the browser leaves. */

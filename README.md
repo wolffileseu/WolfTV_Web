@@ -201,6 +201,20 @@ password work like any other server once their password is stored:
 - The passwords are in the `settings` table, so the panel backup holds them
   (like the agent token).
 
+## Agent slow or offline
+
+Every page that waits for the agent holds a PHP worker. So that a slow or
+unreachable agent cannot use them all up (the web server then answers 503):
+
+- reads (GET) wait at most 8 s, the connection itself at most 4 s;
+- after a call got no answer at all, reads of that camera fail at once with
+  "Agent offline (... next try in N s)" for 15 s; actions (start, switch,
+  stop) still try;
+- at most 4 reads per camera wait at the same time, more get "Agent busy" at
+  once;
+- the session lock is released while a page waits, so its status dots and
+  polls are not queued behind it.
+
 ## Backup and restore
 
 The **Backup** page (admin) makes one zip of everything you set up:
