@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
+require_login();
 require_role('operator');
 
 /*

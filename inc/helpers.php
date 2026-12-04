@@ -64,6 +64,18 @@ function flash(string $type, string $message): void
     $_SESSION['flash'][] = ['type' => $type, 'msg' => $message];
 }
 
+/**
+ * Write the session now and release its file lock: later requests of the same
+ * browser (other tabs, status polls) no longer queue behind this one while it
+ * waits for the agent. $_SESSION stays readable; changes after this are lost.
+ */
+function session_release(): void
+{
+    if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+}
+
 /** Take all queued messages. */
 function flash_take(): array
 {
@@ -187,10 +199,48 @@ function cache_dir(): string
     }
     $mine = !function_exists('posix_geteuid') || @fileowner($d) === posix_geteuid();
     if (!$mine || is_link($d)) {
-        $d = sys_get_temp_dir() . '/wolftv-panel-' . bin2hex(random_bytes(6));
-        @mkdir($d, 0700, true);
+        // another user (e.g. cron vs. the web server) owns it: a fixed folder
+        // per user, never a random one -- the tick/update locks and the agent
+        // slots live here and must be the same for every process of this user
+        $uid = function_exists('posix_geteuid') ? (string) posix_geteuid() : 'x';
+        $d = sys_get_temp_dir() . '/wolftv-panel-' . substr(md5(WOLFTV_ROOT), 0, 10) . '-u' . $uid;
+        if (!is_dir($d)) {
+            @mkdir($d, 0700, true);
+        }
+        if (is_link($d) || (function_exists('posix_geteuid') && @fileowner($d) !== posix_geteuid())) {
+            if (PHP_SAPI === 'cli') {
+                fwrite(STDERR, "wolftv: no private cache folder -- make data/cache writable for this user\n");
+            }
+            $d = sys_get_temp_dir() . '/wolftv-panel-' . bin2hex(random_bytes(6));
+            @mkdir($d, 0700, true);
+        }
     }
     return $dir = $d;
+}
+
+/**
+ * Failure markers: an outside service that just failed is not asked again for
+ * $ttl seconds (every overlay poll and page load would otherwise wait for its
+ * timeout). Returns the stored error while the marker is fresh.
+ */
+function fail_recent(string $key, int $ttl = 45): ?string
+{
+    $f = cache_dir() . '/fail-' . md5($key);
+    if (is_file($f) && (time() - (int) @filemtime($f)) < $ttl) {
+        $m = (string) @file_get_contents($f);
+        return $m !== '' ? $m : 'failed';
+    }
+    return null;
+}
+
+function fail_mark(string $key, string $msg): void
+{
+    @file_put_contents(cache_dir() . '/fail-' . md5($key), mb_substr($msg, 0, 300));
+}
+
+function fail_clear(string $key): void
+{
+    @unlink(cache_dir() . '/fail-' . md5($key));
 }
 
 /**

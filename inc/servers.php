@@ -22,21 +22,30 @@ function fetch_servers(): array
 {
     servers_error(null, true);
     $endpoint = (string) cfg('servers.endpoint');
+    if (($err = fail_recent('servers:' . $endpoint)) !== null) {
+        servers_error($err);                   // failed a moment ago: don't wait again
+        return [];
+    }
     $list = cached('servers:' . $endpoint, 30, function () use ($endpoint) {
         $res = http_json('GET', $endpoint, null, [], 15);
         if (isset($res['_error'])) {
             servers_error($res['_error']);
-            return null;                       // not cached: retry next time
+            fail_mark('servers:' . $endpoint, (string) $res['_error']);
+            return null;                       // not cached: retry after the marker
         }
+        fail_clear('servers:' . $endpoint);
         $rows = $res['data'] ?? (isset($res[0]) ? $res : []);
         return is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
     });
     $out = [];
     foreach ((array) $list as $s) {
-        if (!isset($s['ip'], $s['port'])) {
+        if (!isset($s['ip'], $s['port']) || !is_scalar($s['ip']) || !is_scalar($s['port'])) {
             continue;
         }
         $s['addr'] = $s['ip'] . ':' . $s['port'];
+        if (!valid_addr($s['addr'])) {
+            continue;                          // never hand junk from the tracker to the agent
+        }
         $out[] = $s;
     }
     return $out;
@@ -182,13 +191,17 @@ function resolve_server(string $addr): ?array
     // returns every server on that IP, so we query by IP and pick the port
     // ourselves. (46.225.208.146:27960 finds nothing; 46.225.208.146 finds
     // both :27960 and :27970.) Cached 30 s: every overlay instance polls this.
+    if (fail_recent('tracker') !== null) {
+        return null;
+    }
     $row = cached('resolve:' . $addr, 30, function () use ($addr) {
         $ip   = explode(':', $addr)[0];
         $base = rtrim((string) cfg('wolffiles.api', 'https://wolffiles.eu'), '/');
         $url  = $base . '/api/v1/tracker/servers/search?q=' . rawurlencode($ip) . '&limit=20';
         $res  = http_json('GET', $url, null, [], 8);
         if (isset($res['_error'])) {
-            return null;                       // not cached: retry next poll
+            fail_mark('tracker', (string) $res['_error']);
+            return null;                       // not cached: retry after the marker
         }
         foreach (($res['data'] ?? []) as $s) {
             $a = ($s['address'] ?? (($s['ip'] ?? '') . ':' . ($s['port'] ?? '')));
@@ -204,10 +217,14 @@ function resolve_server(string $addr): ?array
 /** Global live counts for the stats widget: {players_online, servers_online}. */
 function online_stats(): array
 {
+    if (fail_recent('tracker') !== null) {
+        return ['players' => 0, 'servers' => 0];
+    }
     $v = cached('online', 60, function () {
         $base = rtrim((string) cfg('wolffiles.api', 'https://wolffiles.eu'), '/');
         $res  = http_json('GET', $base . '/api/v1/tracker/online', null, [], 8);
         if (isset($res['_error'])) {
+            fail_mark('tracker', (string) $res['_error']);
             return null;
         }
         return [

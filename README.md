@@ -212,8 +212,14 @@ unreachable agent cannot use them all up (the web server then answers 503):
   stop) still try;
 - at most 4 reads per camera wait at the same time, more get "Agent busy" at
   once;
-- the session lock is released while a page waits, so its status dots and
-  polls are not queued behind it.
+- the session lock is released while a page waits (and as soon as a page has
+  started to render), so its status dots and polls are not queued behind it;
+  the multiview and preview pictures follow the same rules;
+- the public watch page does not post chat or votes while the agent is known
+  to be down, votes are limited to one per address every 3 s, and the web
+  chat limit (20 per minute and camera) counts failed sends too;
+- the server tracker (wolffiles.eu) is not asked again for 45 s after it
+  failed, so a tracker outage does not slow every page and the overlay.
 
 ## Backup and restore
 
@@ -323,8 +329,19 @@ writable) so the overlay, the pages and the cron share requests.
 - Serve the panel over HTTPS.
 - Sign-in is throttled: 5 failed attempts per IP lock that IP for 15 minutes
   (IPv6 counts per /64), and 20 failed attempts for one user name from any
-  addresses lock that name for 15 minutes. All forms and AJAX posts carry a
-  CSRF token.
+  addresses lock that name for 15 minutes — but only for addresses that failed
+  themselves, so nobody can lock the real admin out by guessing at "admin".
+  All forms and AJAX posts carry a CSRF token.
+- A session belongs to one account (its id, name and password): after a
+  backup restore, a deleted user or a password change, older sessions of that
+  account end instead of turning into another account.
+- **Behind a reverse proxy** (nginx, Caddy, Traefik, a Cloudflare tunnel, the
+  Docker package with a TLS proxy in front) list the proxy in
+  `config.php` → `security.trusted_proxies` (addresses or ranges, e.g.
+  `['127.0.0.1', '172.16.0.0/12']`; Docker: env `WOLFTV_TRUSTED_PROXIES`).
+  Only then is `X-Forwarded-For` used for the visitor's address; otherwise all
+  visitors look like the proxy — one sign-in limit, one chat ban and one vote
+  for everybody.
 - A stored agent token is only ever sent to the address it was saved with:
   changing a camera's agent URL (or Settings → Agent URL) to another host
   needs the token again.

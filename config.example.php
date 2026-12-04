@@ -83,5 +83,11 @@ return [
         // Mark the session cookie Secure. Requests that arrive over HTTPS get
         // a Secure cookie anyway; set true to enforce it.
         'secure_cookies' => false,
+        // Behind a reverse proxy (nginx, Caddy, Traefik, Cloudflare tunnel):
+        // its address(es) or ranges, e.g. ['127.0.0.1', '172.16.0.0/12'].
+        // Only then is X-Forwarded-For used for the visitor's address (login
+        // limits, chat bans, votes). Empty = REMOTE_ADDR. Docker: the env
+        // WOLFTV_TRUSTED_PROXIES does the same.
+        'trusted_proxies' => [],
     ],
 ];

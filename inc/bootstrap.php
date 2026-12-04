@@ -7,7 +7,7 @@
 declare(strict_types=1);
 
 define('WOLFTV_ROOT', dirname(__DIR__));
-define('WOLFTV_PANEL_VERSION', '1.12.2');
+define('WOLFTV_PANEL_VERSION', '1.12.3');
 
 // ---- config ------------------------------------------------------------
 $__cfgFile = WOLFTV_ROOT . '/config.php';
@@ -38,9 +38,20 @@ function cfg(string $key, $default = null)
         $ov = cfg_overrides();
         if (array_key_exists($key, $ov)) {
             $v = $ov[$key];
-            return (is_string($v) && ctype_digit($v)) ? (int) $v : $v;
+            // a number unless config.php holds a string there: an all-digit token
+            // or channel name must stay a string (leading zeros, > PHP_INT_MAX)
+            if (is_string($v) && ctype_digit($v) && strlen($v) < 19 && !is_string(cfg_file($key))) {
+                return (int) $v;
+            }
+            return $v;
         }
     }
+    return cfg_file($key, $default);
+}
+
+/** A value from config.php only (no database override). */
+function cfg_file(string $key, $default = null)
+{
     $parts = explode('.', $key);
     $ref = $GLOBALS['__CFG'];
     foreach ($parts as $p) {

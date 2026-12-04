@@ -97,6 +97,68 @@ function agent(string $method, string $path, ?array $body = null, ?int $timeout 
     return $res;
 }
 
+/**
+ * Send one of the agent's pictures (/preview ...) to the browser without
+ * handing out the token. Same rules as agent(): no session lock while waiting,
+ * fail fast while the agent is down, at most AGENT_MAX_PARALLEL waits.
+ */
+function agent_image(string $path, int $timeout = 8): void
+{
+    session_release();
+    $url  = rtrim(cam()['url'], '/');
+    $key  = substr(md5($url), 0, 12);
+    $down = cache_dir() . "/agent-down-$key";
+    $fail = function (string $why): void {
+        http_response_code(502);
+        header('Content-Type: text/plain');
+        header('Cache-Control: no-store');
+        exit($why);
+    };
+    if (($t = @filemtime($down)) && time() - $t < AGENT_DOWN_SEC) {
+        $fail('agent offline');
+    }
+    $slot = agent_slot($key);
+    if ($slot === false) {
+        $fail('agent busy');
+    }
+    $ch = curl_init($url . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => $timeout,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . cam()['token']],
+    ]);
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+    if ($slot) {
+        flock($slot, LOCK_UN);
+        fclose($slot);
+    }
+    if ($code === 0) {
+        @touch($down);
+    } elseif (is_file($down)) {
+        @unlink($down);
+    }
+    if ($body === false || $code !== 200 || !preg_match('#^image/(jpeg|png|webp)#', $type, $m)) {
+        $fail('preview unavailable');
+    }
+    header('Content-Type: image/' . $m[1]);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    echo $body;
+    exit;
+}
+
+/** Why the camera's agent is known to be down right now (fail-fast marker), or null. */
+function agent_down_reason(): ?string
+{
+    $key  = substr(md5(rtrim(cam()['url'], '/')), 0, 12);
+    $t    = @filemtime(cache_dir() . "/agent-down-$key");
+    return ($t && time() - $t < AGENT_DOWN_SEC) ? 'agent offline' : null;
+}
+
 /** A free waiting slot for this agent (flock), false if all are taken. */
 function agent_slot(string $key)
 {

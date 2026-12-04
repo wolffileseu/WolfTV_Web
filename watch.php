@@ -75,6 +75,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['vote'])) {
         echo json_encode(['ok' => false, 'msg' => 'You cannot vote here.']);
         exit;
     }
+    $stamp = cache_dir() . '/vote-rl-' . md5($ipId);
+    if (time() - (int) @filemtime($stamp) < 3) {
+        echo json_encode(['ok' => false, 'msg' => 'One moment, please.']);
+        exit;
+    }
+    @touch($stamp);
+    if (agent_down_reason()) {
+        echo json_encode(['ok' => false, 'msg' => 'The broadcast is not reachable right now.']);
+        exit;
+    }
     $r = agent('POST', '/vote/cast', ['voter' => $ipId, 'n' => (int) $_POST['vote']], 5);
     $err = agent_error($r);
     echo json_encode(['ok' => !$err, 'msg' => $err ? ucfirst($err) . '.' : 'Thanks — your vote counts.']);

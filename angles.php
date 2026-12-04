@@ -22,28 +22,7 @@ if ($ajax === 'players') {
 /* one angle's picture (the agent's JPEG, without handing out the token) */
 if ($ajax === 'image') {
     $k   = max(1, min(4, (int) ($_GET['angle'] ?? 1)));
-    $url = rtrim(cam()['url'], '/') . '/preview?width=480&angle=' . $k;
-    $ch  = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 10,
-        CURLOPT_CONNECTTIMEOUT => 4,
-        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . cam()['token']],
-    ]);
-    $body = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    curl_close($ch);
-    if ($body === false || $code !== 200 || strpos($type, 'image/') !== 0) {
-        http_response_code(502);
-        header('Content-Type: text/plain');
-        exit('preview unavailable');
-    }
-    header('Content-Type: image/jpeg');
-    header('X-Content-Type-Options: nosniff');
-    header('Cache-Control: no-store');
-    echo $body;
-    exit;
+    agent_image('/preview?width=480&angle=' . $k, 10);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

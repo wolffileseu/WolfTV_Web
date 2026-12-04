@@ -117,6 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('error', 'Password must be at least ' . PASSWORD_MIN . ' characters.');
         } else {
             q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($p, PASSWORD_DEFAULT), $id]);
+            session_refresh_fingerprint($id);   // other sessions of that user end, this one stays
             activity('password changed for ' . $name . ' by ' . actor());
             flash('ok', "Password for “{$name}” changed.");
         }

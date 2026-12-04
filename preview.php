@@ -20,32 +20,11 @@ if (($_GET['ajax'] ?? '') === 'audio') {
 
 /* Proxy the agent's JPEG so the browser doesn't need the agent token. */
 if (($_GET['ajax'] ?? '') === 'image') {
-    $url = rtrim(cam()['url'], '/') . '/preview?width=960';
+    $path = '/preview?width=960';
     if (($_GET['source'] ?? '') !== '') {
-        $url .= '&source=' . rawurlencode(mb_substr((string) $_GET['source'], 0, 100));
+        $path .= '&source=' . rawurlencode(mb_substr((string) $_GET['source'], 0, 100));
     }
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 8,
-        CURLOPT_CONNECTTIMEOUT => 4,
-        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . cam()['token']],
-    ]);
-    $body = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    curl_close($ch);
-
-    if ($body === false || $code !== 200 || strpos($type, 'image/') !== 0) {
-        http_response_code(502);
-        header('Content-Type: text/plain');
-        exit('preview unavailable');
-    }
-    header('Content-Type: ' . (preg_match('#^image/(jpeg|png|webp)#', $type, $m) ? 'image/' . $m[1] : 'image/jpeg'));
-    header('X-Content-Type-Options: nosniff');
-    header('Cache-Control: no-store');
-    echo $body;
-    exit;
+    agent_image($path, 8);
 }
 
 $channel = cam_twitch();

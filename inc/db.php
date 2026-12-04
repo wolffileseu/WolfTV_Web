@@ -174,6 +174,8 @@ function db_migrations(): array
              ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4",
             'db_v5_camera_columns',
         ],
+        // v6: the per-name sign-in limit without a full table scan
+        6 => ['db_v6_login_index'],
     ];
 }
 
@@ -236,6 +238,28 @@ function db_migrate(): void
     if ($cur >= $latest) {
         return;
     }
+    // one process migrates; the others (overlay polls, tick, pages arriving
+    // together after an update) wait for it and then see the new version
+    $locked = false;
+    try {
+        $locked = (int) qv("SELECT GET_LOCK('wolftv_migrate', 30)") === 1;
+        $cur = (int) (qv("SELECT v FROM settings WHERE k = 'schema_version'") ?? 1);
+    } catch (Throwable $e) {
+    }
+    try {
+        db_migrate_from($cur);
+    } finally {
+        if ($locked) {
+            try {
+                qv("SELECT RELEASE_LOCK('wolftv_migrate')");
+            } catch (Throwable $e) {
+            }
+        }
+    }
+}
+
+function db_migrate_from(int $cur): void
+{
     foreach (db_migrations() as $ver => $stmts) {
         if ($ver <= $cur) {
             continue;
@@ -257,5 +281,13 @@ function db_installed(): bool
         return true;
     } catch (Throwable $e) {
         return false;
+    }
+}
+
+/** v6 migration: index for the per-name sign-in limit (idempotent). */
+function db_v6_login_index(PDO $pdo): void
+{
+    if (!$pdo->query("SHOW INDEX FROM `login_attempts` WHERE Key_name = 'idx_user_time'")->fetch()) {
+        $pdo->exec('ALTER TABLE `login_attempts` ADD KEY `idx_user_time` (`username`, `attempted_at`)');
     }
 }

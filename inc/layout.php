@@ -209,6 +209,10 @@ function page_head(string $title): void
             echo '<div class="flash ' . $type . '">' . h($f['msg']) . '</div>';
         }
     }
+    // the page is rendering: the CSRF token exists and the messages are taken,
+    // so the session can be written now -- agent calls further down the page
+    // must not hold its lock (other tabs, status dots)
+    session_release();
 }
 
 function page_foot(): void

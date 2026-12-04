@@ -58,6 +58,10 @@ function tick_shared(): void
     }
     if ((int) date('i') === 17) {
         chat_prune();   // web chat log older than 30 days, stale rate-limit stamps
+        try {
+            q('DELETE FROM activity_log WHERE created_at < (NOW() - INTERVAL 90 DAY)');
+        } catch (Throwable $e) {
+        }
         if ((int) date('G') === 4) {
             try {
                 stats_prune();

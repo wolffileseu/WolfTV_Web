@@ -14,9 +14,39 @@ function current_user(): ?array
     }
     static $u = null;
     if ($u === null) {
-        $u = q1('SELECT id, username, role FROM users WHERE id = ?', [$_SESSION['uid']]) ?? false;
+        $row = q1('SELECT id, username, role, password_hash FROM users WHERE id = ?', [$_SESSION['uid']]);
+        // the session is bound to the account, not only to its number: after
+        // a backup restore, a user deleted and the number reused, or a password
+        // change elsewhere, an old session must not become another account
+        if ($row && hash_equals((string) ($_SESSION['ufp'] ?? ''), session_fingerprint($row))) {
+            unset($row['password_hash']);
+            $u = $row;
+        } else {
+            $u = false;
+            if ($row !== null || !empty($_SESSION['uid'])) {
+                $_SESSION = [];
+            }
+        }
     }
     return $u ?: null;
+}
+
+/** What ties a session to one account: its name and password hash. */
+function session_fingerprint(array $row): string
+{
+    return hash('sha256', $row['id'] . "\0" . $row['username'] . "\0" . $row['password_hash']);
+}
+
+/** Keep the current session valid after its own password was changed. */
+function session_refresh_fingerprint(int $uid): void
+{
+    if ((int) ($_SESSION['uid'] ?? 0) !== $uid) {
+        return;
+    }
+    $row = q1('SELECT id, username, password_hash FROM users WHERE id = ?', [$uid]);
+    if ($row) {
+        $_SESSION['ufp'] = session_fingerprint($row);
+    }
 }
 
 function user_role(): string
@@ -41,7 +71,7 @@ function role_at_least(string $needed): bool
  */
 function client_ip(): string
 {
-    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '?');
+    $ip = real_client_addr();
     if (strpos($ip, ':') !== false && ($bin = @inet_pton($ip)) !== false && strlen($bin) === 16) {
         $v4 = substr($bin, 0, 12) === str_repeat("\0", 10) . "\xff\xff";
         if ($v4) {
@@ -52,13 +82,83 @@ function client_ip(): string
     return substr($ip, 0, 45);
 }
 
+/**
+ * The visitor's address. Behind a reverse proxy listed in
+ * security.trusted_proxies (config.php, or WOLFTV_TRUSTED_PROXIES), the
+ * rightmost X-Forwarded-For entry that is not one of those proxies; otherwise
+ * REMOTE_ADDR. Never trusts the header from anyone else.
+ */
+function real_client_addr(): string
+{
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '?');
+    $trusted = trusted_proxies();
+    if (!$trusted || !ip_in_list($remote, $trusted)) {
+        return $remote;
+    }
+    $hops = array_map('trim', explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+    for ($i = count($hops) - 1; $i >= 0; $i--) {
+        $h = $hops[$i];
+        if ($h === '' || @inet_pton($h) === false) {
+            break;
+        }
+        if (!ip_in_list($h, $trusted)) {
+            return $h;
+        }
+    }
+    return $remote;
+}
+
+/** @return string[] trusted proxy addresses / CIDR ranges */
+function trusted_proxies(): array
+{
+    $v = cfg('security.trusted_proxies', getenv('WOLFTV_TRUSTED_PROXIES') ?: []);
+    if (is_string($v)) {
+        $v = preg_split('/[\s,]+/', $v, -1, PREG_SPLIT_NO_EMPTY);
+    }
+    return array_values(array_filter(array_map('strval', (array) $v)));
+}
+
+/** Is $ip one of the addresses or inside one of the CIDR ranges? */
+function ip_in_list(string $ip, array $list): bool
+{
+    $bin = @inet_pton($ip);
+    if ($bin === false) {
+        return false;
+    }
+    foreach ($list as $entry) {
+        [$net, $bits] = array_pad(explode('/', $entry, 2), 2, null);
+        $nb = @inet_pton($net);
+        if ($nb === false || strlen($nb) !== strlen($bin)) {
+            continue;
+        }
+        $bits = $bits === null ? strlen($nb) * 8 : max(0, min(strlen($nb) * 8, (int) $bits));
+        $bytes = intdiv($bits, 8);
+        if (substr($bin, 0, $bytes) !== substr($nb, 0, $bytes)) {
+            continue;
+        }
+        $rest = $bits % 8;
+        if ($rest === 0 || ((ord($bin[$bytes]) ^ ord($nb[$bytes])) & (0xff << (8 - $rest)) & 0xff) === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Minutes until this IP may try again, 0 if not throttled. */
 function login_blocked_for(string $user = ''): int
 {
     // per address, and per user name from all addresses together (an
-    // attacker with many addresses), with a higher limit for the latter
+    // attacker with many addresses), with a higher limit for the latter. The
+    // name limit only binds addresses that failed themselves: otherwise anyone
+    // could lock the real admin out by trying "admin" from a few addresses.
     $checks = [['ip = ?', client_ip(), LOGIN_MAX_FAILS]];
-    if ($user !== '') {
+    $ownFails = 0;
+    try {
+        $ownFails = (int) (q1('SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ? AND attempted_at > NOW() - INTERVAL '
+                              . LOGIN_WINDOW_MIN . ' MINUTE', [client_ip()])['n'] ?? 0);
+    } catch (Throwable $e) {
+    }
+    if ($user !== '' && $ownFails > 0) {
         $checks[] = ['username = ?', mb_substr($user, 0, 64), LOGIN_MAX_FAILS * 4];
     }
     $wait = 0;
@@ -99,6 +199,8 @@ function attempt_login(string $user, string $pass): bool
     }
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$row['id'];
+    $full = q1('SELECT id, username, password_hash FROM users WHERE id = ?', [$row['id']]);
+    $_SESSION['ufp'] = $full ? session_fingerprint($full) : '';
     unset($_SESSION['csrf']);
     q('UPDATE users SET last_login = NOW() WHERE id = ?', [$row['id']]);
     activity('login: ' . $user . ' from ' . client_ip());

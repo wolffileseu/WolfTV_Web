@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   `username`     VARCHAR(64)  NOT NULL,
   `attempted_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_ip_time` (`ip`, `attempted_at`)
+  KEY `idx_ip_time` (`ip`, `attempted_at`),
+  KEY `idx_user_time` (`username`, `attempted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Chat bridge: what public web visitors sent (moderation, pruned after 30 days)

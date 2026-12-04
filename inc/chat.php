@@ -174,7 +174,9 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
     // all web visitors together: at most CHAT_WEB_MAX_PER_MIN per minute and
     // camera (many addresses must not flood the game chat)
     try {
-        $n = (int) (q1("SELECT COUNT(*) AS n FROM chat_web WHERE camera = ? AND result = 'ok'
+        // every attempt counts, failed ones too: a script must not keep the
+        // web server busy with sends that wait for an offline agent
+        $n = (int) (q1("SELECT COUNT(*) AS n FROM chat_web WHERE camera = ?
                         AND created_at > NOW() - INTERVAL 1 MINUTE", [cam_id()])['n'] ?? 0);
         if ($n >= CHAT_WEB_MAX_PER_MIN) {
             return [false, 'The chat is busy — try again in a minute.'];
@@ -188,6 +190,9 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
         return [false, "Slow down — next message in {$wait} s."];
     }
     @touch($stamp);
+    if ($why = agent_down_reason()) {
+        return [false, 'The broadcast is not reachable right now — try again later.'];
+    }
     $r = agent('POST', '/chat/say', ['source' => 'web', 'name' => $clean, 'text' => $text], 8);
     $err = agent_error($r);
     try {
@@ -196,8 +201,9 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
     } catch (Throwable $e) {
     }
     if ($err) {
-        if ((int) ($r['_code'] ?? 0) !== 429) {
-            @touch($stamp, time() - 3600); // not the visitor's fault: no cooldown
+        $code = (int) ($r['_code'] ?? 0);
+        if ($code !== 429 && $code !== 0) {
+            @touch($stamp, time() - 3600); // refused by the game side: no cooldown (no answer at all keeps it)
         }
         return [false, (int) ($r['_code'] ?? 0) === 404 ? 'Chat is not available yet.' : $err];
     }
@@ -212,7 +218,7 @@ function chat_prune(): void
         q('DELETE FROM chat_web WHERE created_at < (NOW() - INTERVAL ' . CHAT_KEEP_DAYS . ' DAY)');
     } catch (Throwable $e) {
     }
-    foreach (glob(cache_dir() . '/chat-rl-*') ?: [] as $f) {
+    foreach (array_merge(glob(cache_dir() . '/chat-rl-*') ?: [], glob(cache_dir() . '/vote-rl-*') ?: [], glob(cache_dir() . '/fail-*') ?: []) as $f) {
         if (time() - (int) @filemtime($f) > 3600) {
             @unlink($f);
         }
