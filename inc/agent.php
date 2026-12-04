@@ -131,13 +131,14 @@ function agent_image(string $path, int $timeout = 8): void
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    $conn = (float) curl_getinfo($ch, CURLINFO_CONNECT_TIME);
     curl_close($ch);
     if ($slot) {
         flock($slot, LOCK_UN);
         fclose($slot);
     }
-    if ($code === 0) {
-        @touch($down);
+    if ($code === 0 && $conn <= 0) {
+        @touch($down);   // could not even connect (a slow picture grab is no outage)
     } elseif (is_file($down)) {
         @unlink($down);
     }

@@ -246,6 +246,9 @@ function db_migrate(): void
         $cur = (int) (qv("SELECT v FROM settings WHERE k = 'schema_version'") ?? 1);
     } catch (Throwable $e) {
     }
+    if (!$locked) {
+        return;   // another process is still migrating: the next request looks again
+    }
     try {
         db_migrate_from($cur);
     } finally {

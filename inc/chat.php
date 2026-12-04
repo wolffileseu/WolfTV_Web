@@ -189,10 +189,10 @@ function chat_web_send(string $name, string $text, string $token, string $honeyp
     if (is_file($stamp) && $wait > 0) {
         return [false, "Slow down — next message in {$wait} s."];
     }
-    @touch($stamp);
-    if ($why = agent_down_reason()) {
+    if (agent_down_reason()) {
         return [false, 'The broadcast is not reachable right now — try again later.'];
     }
+    @touch($stamp);
     $r = agent('POST', '/chat/say', ['source' => 'web', 'name' => $clean, 'text' => $text], 8);
     $err = agent_error($r);
     try {

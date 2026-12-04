@@ -337,8 +337,12 @@ writable) so the overlay, the pages and the cron share requests.
   account end instead of turning into another account.
 - **Behind a reverse proxy** (nginx, Caddy, Traefik, a Cloudflare tunnel, the
   Docker package with a TLS proxy in front) list the proxy in
-  `config.php` → `security.trusted_proxies` (addresses or ranges, e.g.
-  `['127.0.0.1', '172.16.0.0/12']`; Docker: env `WOLFTV_TRUSTED_PROXIES`).
+  `config.php` → `security.trusted_proxies` (the proxy's exact address, e.g.
+  `['127.0.0.1']` or the proxy container's address; Docker: env
+  `WOLFTV_TRUSTED_PROXIES`). Do not list a whole Docker range such as
+  `172.16.0.0/12`: connections through Docker's port forwarding arrive from
+  the bridge gateway, and every visitor could then pick an address of their
+  own. With a proxy in front, publish the panel port on `127.0.0.1` only.
   Only then is `X-Forwarded-For` used for the visitor's address; otherwise all
   visitors look like the proxy — one sign-in limit, one chat ban and one vote
   for everybody.

@@ -111,7 +111,10 @@ function real_client_addr(): string
 /** @return string[] trusted proxy addresses / CIDR ranges */
 function trusted_proxies(): array
 {
-    $v = cfg('security.trusted_proxies', getenv('WOLFTV_TRUSTED_PROXIES') ?: []);
+    $v = cfg('security.trusted_proxies');
+    if (!$v) {
+        $v = getenv('WOLFTV_TRUSTED_PROXIES') ?: [];
+    }
     if (is_string($v)) {
         $v = preg_split('/[\s,]+/', $v, -1, PREG_SPLIT_NO_EMPTY);
     }
@@ -121,17 +124,21 @@ function trusted_proxies(): array
 /** Is $ip one of the addresses or inside one of the CIDR ranges? */
 function ip_in_list(string $ip, array $list): bool
 {
-    $bin = @inet_pton($ip);
-    if ($bin === false) {
+    $bin = ip_bin($ip);
+    if ($bin === null) {
         return false;
     }
     foreach ($list as $entry) {
-        [$net, $bits] = array_pad(explode('/', $entry, 2), 2, null);
-        $nb = @inet_pton($net);
-        if ($nb === false || strlen($nb) !== strlen($bin)) {
+        [$net, $bits] = array_pad(explode('/', trim((string) $entry), 2), 2, null);
+        $nb = ip_bin($net);
+        if ($nb === null || strlen($nb) !== strlen($bin)) {
             continue;
         }
-        $bits = $bits === null ? strlen($nb) * 8 : max(0, min(strlen($nb) * 8, (int) $bits));
+        $max = strlen($nb) * 8;
+        if ($bits !== null && (!ctype_digit($bits) || (int) $bits > $max)) {
+            continue;   // malformed range: never read it as /0 (= trust everybody)
+        }
+        $bits = $bits === null ? $max : (int) $bits;
         $bytes = intdiv($bits, 8);
         if (substr($bin, 0, $bytes) !== substr($nb, 0, $bytes)) {
             continue;
@@ -144,6 +151,19 @@ function ip_in_list(string $ip, array $list): bool
     return false;
 }
 
+/** Binary address; IPv4-mapped IPv6 (::ffff:a.b.c.d) as plain IPv4. */
+function ip_bin(string $ip): ?string
+{
+    $b = @inet_pton($ip);
+    if ($b === false) {
+        return null;
+    }
+    if (strlen($b) === 16 && substr($b, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+        return substr($b, 12);
+    }
+    return $b;
+}
+
 /** Minutes until this IP may try again, 0 if not throttled. */
 function login_blocked_for(string $user = ''): int
 {
@@ -154,8 +174,9 @@ function login_blocked_for(string $user = ''): int
     $checks = [['ip = ?', client_ip(), LOGIN_MAX_FAILS]];
     $ownFails = 0;
     try {
-        $ownFails = (int) (q1('SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ? AND attempted_at > NOW() - INTERVAL '
-                              . LOGIN_WINDOW_MIN . ' MINUTE', [client_ip()])['n'] ?? 0);
+        $ownFails = (int) (q1('SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ? AND username = ?
+                               AND attempted_at > NOW() - INTERVAL ' . LOGIN_WINDOW_MIN . ' MINUTE',
+                              [client_ip(), mb_substr($user, 0, 64)])['n'] ?? 0);
     } catch (Throwable $e) {
     }
     if ($user !== '' && $ownFails > 0) {
@@ -194,7 +215,9 @@ function attempt_login(string $user, string $pass): bool
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $row['id']]);
     }
     try {
-        q('DELETE FROM login_attempts WHERE ip = ?', [client_ip()]);
+        // only this name's failures from this address: signing in with one's
+        // own account must not wipe the record of guesses at another name
+        q('DELETE FROM login_attempts WHERE ip = ? AND username = ?', [client_ip(), mb_substr($user, 0, 64)]);
     } catch (Throwable $e) {
     }
     session_regenerate_id(true);
